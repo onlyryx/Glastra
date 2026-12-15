@@ -118,7 +118,9 @@ interface AppState {
   duplicateInstance: (id: string) => Promise<boolean>
   exportInstance: (id: string) => Promise<InstanceExportResult | null>
   importInstance: () => Promise<boolean>
-  setActiveInstance: (id: string) => Promise<void>
+  setActiveInstance: (id: string | null) => Promise<void>
+  chooseLaunchVersion: (id: string) => Promise<void>
+  chooseLaunchInstance: (instance: GameInstance) => Promise<void>
   openInstanceDirectory: (id: string) => Promise<void>
   loadServers: () => Promise<void>
   saveServer: (input: SaveServerInput) => Promise<boolean>
@@ -507,9 +509,34 @@ export const useAppStore = create<AppState>((set, get) => ({
   setActiveInstance: async (id) => {
     try {
       const instances = await api.instances.setActive(id)
-      set({ instances })
+      const active = id ? instances.instances.find((instance) => instance.id === id) : null
+      set(active ? { instances, selectedVersionId: active.versionId } : { instances })
     } catch {
       get().pushToast('toast.instanceError', 'error')
+    }
+  },
+
+  chooseLaunchVersion: async (id) => {
+    set({ selectedVersionId: id })
+    if (get().instances?.activeInstanceId) {
+      try {
+        const instances = await api.instances.setActive(null)
+        set({ instances })
+      } catch {
+        get().pushToast('toast.instanceError', 'error')
+      }
+    }
+  },
+
+  chooseLaunchInstance: async (instance) => {
+    set({ selectedVersionId: instance.versionId })
+    if (get().instances?.activeInstanceId !== instance.id) {
+      try {
+        const instances = await api.instances.setActive(instance.id)
+        set({ instances })
+      } catch {
+        get().pushToast('toast.instanceError', 'error')
+      }
     }
   },
 
@@ -584,6 +611,9 @@ export const useAppStore = create<AppState>((set, get) => ({
   closeLaunchDialog: () => set({ launchDialogOpen: false }),
 
   launchInstance: (instance) => {
+    // Opening the launch dialog from a library card also makes that instance
+    // the current launch target, so Home reflects what was just selected.
+    void get().chooseLaunchInstance(instance)
     get().openLaunchDialog({
       versionId: instance.versionId,
       instanceId: instance.id,

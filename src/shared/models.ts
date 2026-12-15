@@ -259,6 +259,8 @@ export interface ModrinthInstallInput {
 
 export interface ModrinthInstallResult {
   content: InstanceContent
+  /** True when the requested mod version was already installed and nothing was downloaded. */
+  alreadyInstalled: boolean
   installed: Array<{
     projectId: string
     title: string
@@ -819,7 +821,7 @@ export interface GlastraApi {
     cover(id: string): Promise<IpcResult<string | null>>
     chooseCover(id: string): Promise<IpcResult<string | null>>
     removeCover(id: string): Promise<IpcResult<null>>
-    setActive(id: string): Promise<IpcResult<InstanceState>>
+    setActive(id: string | null): Promise<IpcResult<InstanceState>>
     openDirectory(id: string): Promise<IpcResult<null>>
     content(id: string): Promise<IpcResult<InstanceContent>>
     saves(id: string): Promise<IpcResult<SaveState>>

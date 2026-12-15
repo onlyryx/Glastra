@@ -236,7 +236,7 @@ const api: GlastraApi = {
       ipcRenderer.invoke(IPC.instancesChooseCover, { id }),
     removeCover: (id: string): Promise<IpcResult<null>> =>
       ipcRenderer.invoke(IPC.instancesRemoveCover, { id }),
-    setActive: (id: string): Promise<IpcResult<InstanceState>> =>
+    setActive: (id: string | null): Promise<IpcResult<InstanceState>> =>
       ipcRenderer.invoke(IPC.instancesSetActive, { id }),
     openDirectory: (id: string): Promise<IpcResult<null>> =>
       ipcRenderer.invoke(IPC.instancesOpenDirectory, { id }),

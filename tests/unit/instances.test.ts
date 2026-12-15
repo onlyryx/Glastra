@@ -56,6 +56,17 @@ describe('InstanceService', () => {
     expect(second.id).not.toBe(first.id)
   })
 
+  it('can clear the active instance for plain-version launches', async () => {
+    const { service, file, root } = await createService()
+    await service.create({ name: 'One', versionId: '26.3' })
+
+    const cleared = await service.setActive(null)
+    expect(cleared.activeInstanceId).toBeNull()
+    expect(new InstanceService(file, root).getState().activeInstanceId).toBeNull()
+
+    await expect(service.setActive('missing-instance')).rejects.toThrow()
+  })
+
   it('creates Fabric instances with a loader version', async () => {
     const { service } = await createService()
     const state = await service.create({

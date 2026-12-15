@@ -40,6 +40,16 @@ function formatBytes(bytes: number): string {
   return `${(bytes / 1024 / 1024).toFixed(1)} MB`
 }
 
+/** A disabled mod is stored as `name.jar.disabled`; compare the logical name. */
+function normalizeModFileName(name: string): string {
+  return name.replace(/\.disabled$/i, '')
+}
+
+function primaryFileName(version: ModrinthVersion): string | null {
+  const file = version.files.find((candidate) => candidate.primary) ?? version.files[0]
+  return file?.fileName ?? null
+}
+
 const TABS: Array<{ id: ModrinthProjectType; label: MessageKey; icon: typeof Package }> = [
   { id: 'mod', label: 'discover.tabs.mods', icon: Package },
   { id: 'resourcepack', label: 'discover.tabs.resourcePacks', icon: Image },
@@ -56,8 +66,12 @@ export function DiscoverPage(): React.JSX.Element {
   const pushToast = useAppStore((state) => state.pushToast)
   const latestRelease = useAppStore((state) => state.manifest?.latest.release ?? null)
 
+  // Content browsing stays usable after a plain-version launch (no active
+  // instance): fall back to the first instance instead of hiding everything.
   const activeInstance =
-    instances?.instances.find((instance) => instance.id === instances.activeInstanceId) ?? null
+    instances?.instances.find((instance) => instance.id === instances.activeInstanceId) ??
+    instances?.instances[0] ??
+    null
   const instanceId = activeInstance?.id ?? null
   const modsReady =
     activeInstance?.loader === 'fabric' ||
@@ -73,6 +87,7 @@ export function DiscoverPage(): React.JSX.Element {
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState(false)
   const [installedIds, setInstalledIds] = useState<Set<string>>(new Set())
+  const [installedFileNames, setInstalledFileNames] = useState<Set<string>>(new Set())
   const [installing, setInstalling] = useState<string | null>(null)
   const [modpackProgress, setModpackProgress] = useState<ModpackInstallProgress | null>(null)
 
@@ -103,7 +118,7 @@ export function DiscoverPage(): React.JSX.Element {
 
     void api.instances
       .content(instanceId)
-      .then((content) =>
+      .then((content) => {
         setInstalledIds(
           new Set(
             content.mods
@@ -111,8 +126,18 @@ export function DiscoverPage(): React.JSX.Element {
               .filter((id): id is string => Boolean(id))
           )
         )
-      )
-      .catch(() => setInstalledIds(new Set()))
+        setInstalledFileNames(
+          new Set([
+            ...content.mods.map((mod) => normalizeModFileName(mod.fileName)),
+            ...content.resourcePacks.map((pack) => pack.fileName),
+            ...content.shaderPacks.map((pack) => pack.fileName)
+          ])
+        )
+      })
+      .catch(() => {
+        setInstalledIds(new Set())
+        setInstalledFileNames(new Set())
+      })
 
     setDetailOpen(false)
     setDetailProject(null)
@@ -256,18 +281,27 @@ export function DiscoverPage(): React.JSX.Element {
             .filter((id): id is string => Boolean(id))
         )
       )
+      setInstalledFileNames(
+        new Set([
+          ...result.content.mods.map((mod) => normalizeModFileName(mod.fileName)),
+          ...result.content.resourcePacks.map((pack) => pack.fileName),
+          ...result.content.shaderPacks.map((pack) => pack.fileName)
+        ])
+      )
       if (result.installed.length > 0) {
+        // Dependencies that were already present are not an error — show one
+        // clear success message instead of mixing "installed" + "skipped".
         pushToast('discover.installSuccess', 'success', { count: result.installed.length })
-      }
-      if (result.skipped.length > 0) {
+      } else if (result.alreadyInstalled) {
+        pushToast('discover.versionInstalled', 'info')
+      } else if (result.skipped.length > 0) {
         pushToast('discover.installSkipped', 'info', { count: result.skipped.length })
+      } else {
+        pushToast('discover.installFailed', 'error')
       }
       if (result.optional.length > 0) {
         setOptionalTargets(result.optional)
         if (detailOpen) setDetailOpen(false)
-      }
-      if (result.installed.length === 0 && result.skipped.length === 0) {
-        pushToast('discover.installFailed', 'error')
       }
     } catch {
       pushToast('discover.installFailed', 'error')
@@ -336,6 +370,12 @@ export function DiscoverPage(): React.JSX.Element {
 
   const isInstalled = (hit: ModrinthSearchHit): boolean =>
     projectType === 'mod' && (installedIds.has(hit.slug) || installedIds.has(hit.id))
+
+  /** Only the version whose primary file is actually on disk counts as installed. */
+  const isVersionInstalled = (version: ModrinthVersion): boolean => {
+    const fileName = primaryFileName(version)
+    return Boolean(fileName && installedFileNames.has(normalizeModFileName(fileName)))
+  }
 
   const number = (value: number): string => new Intl.NumberFormat(language).format(value)
 
@@ -716,61 +756,60 @@ export function DiscoverPage(): React.JSX.Element {
                   {t('discover.noVersions')}
                 </p>
               ) : (
-                detailVersions.map((version) => (
-                  <div
-                    key={version.id}
-                    className="flex items-center gap-3.5 border-b border-ink-200/35 px-4 py-3.5 last:border-b-0"
-                  >
-                    <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-white/85 bg-white/55 text-blossom-700">
-                      <Package size={15} />
-                    </span>
-                    <div className="min-w-0 flex-1">
-                      <p className="truncate text-[12.5px] font-semibold text-ink-800">
-                        {version.name || version.versionNumber}
-                      </p>
-                      <p className="mt-0.5 text-[10px] text-ink-400">
-                        {version.versionNumber}
-                        {version.gameVersions.length > 0
-                          ? ` · ${version.gameVersions.slice(0, 3).join(', ')}`
-                          : ''}
-                        {version.dependencies.length > 0
-                          ? ` · ${t('discover.dependencies', { count: version.dependencies.length })}`
-                          : ''}
-                      </p>
+                detailVersions.map((version) => {
+                  const installedVersion =
+                    detailProject.projectType !== 'modpack' && isVersionInstalled(version)
+                  const canSwitchVersion =
+                    detailProject.projectType === 'mod' &&
+                    !installedVersion &&
+                    detailVersions.some((candidate) => isVersionInstalled(candidate))
+
+                  return (
+                    <div
+                      key={version.id}
+                      className="flex items-center gap-3.5 border-b border-ink-200/35 px-4 py-3.5 last:border-b-0"
+                    >
+                      <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-white/85 bg-white/55 text-blossom-700">
+                        <Package size={15} />
+                      </span>
+                      <div className="min-w-0 flex-1">
+                        <p className="truncate text-[12.5px] font-semibold text-ink-800">
+                          {version.name || version.versionNumber}
+                        </p>
+                        <p className="mt-0.5 text-[10px] text-ink-400">
+                          {version.versionNumber}
+                          {version.gameVersions.length > 0
+                            ? ` · ${version.gameVersions.slice(0, 3).join(', ')}`
+                            : ''}
+                          {version.dependencies.length > 0
+                            ? ` · ${t('discover.dependencies', { count: version.dependencies.length })}`
+                            : ''}
+                        </p>
+                      </div>
+                      <span className="hidden shrink-0 text-[10px] text-ink-300 sm:block">
+                        {formatDate(version.datePublished, language)}
+                      </span>
+                      {projectType === 'mod' && !modsReady ? null : (
+                        <Button
+                          variant="subtle"
+                          size="sm"
+                          className="h-8 shrink-0 px-3 text-[10.5px]"
+                          disabled={installedVersion}
+                          loading={installing === version.id}
+                          onClick={() => void install(detailProject.id, version.id)}
+                        >
+                          {detailProject.projectType === 'modpack'
+                            ? t('discover.modpackInstall')
+                            : installedVersion
+                              ? t('discover.installed')
+                              : canSwitchVersion
+                                ? t('discover.switchVersion')
+                                : t('discover.install')}
+                        </Button>
+                      )}
                     </div>
-                    <span className="hidden shrink-0 text-[10px] text-ink-300 sm:block">
-                      {formatDate(version.datePublished, language)}
-                    </span>
-                    {projectType === 'mod' && !modsReady ? null : (
-                      <Button
-                        variant="subtle"
-                        size="sm"
-                        className="h-8 shrink-0 px-3 text-[10.5px]"
-                        loading={installing === version.id}
-                        onClick={() => void install(detailProject.id, version.id)}
-                      >
-                        {detailProject.projectType === 'modpack'
-                          ? t('discover.modpackInstall')
-                          : isInstalled({
-                                id: detailProject.id,
-                                slug: detailProject.slug,
-                                title: detailProject.title,
-                                description: detailProject.description,
-                                author: '',
-                                iconUrl: detailProject.iconUrl,
-                                downloads: detailProject.downloads,
-                                follows: detailProject.follows,
-                                categories: detailProject.categories,
-                                projectType: detailProject.projectType,
-                                latestVersion: null,
-                                dateModified: null
-                              })
-                            ? t('discover.installed')
-                            : t('discover.install')}
-                      </Button>
-                    )}
-                  </div>
-                ))
+                  )
+                })
               )}
             </div>
           </div>

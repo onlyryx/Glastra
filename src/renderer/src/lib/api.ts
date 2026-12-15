@@ -211,7 +211,7 @@ export const api = {
     chooseCover: (id: string): Promise<string | null> =>
       unwrap(window.glastra.instances.chooseCover(id)),
     removeCover: (id: string): Promise<null> => unwrap(window.glastra.instances.removeCover(id)),
-    setActive: (id: string): Promise<InstanceState> =>
+    setActive: (id: string | null): Promise<InstanceState> =>
       unwrap(window.glastra.instances.setActive(id)),
     openDirectory: (id: string): Promise<null> =>
       unwrap(window.glastra.instances.openDirectory(id)),

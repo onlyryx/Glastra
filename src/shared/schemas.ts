@@ -229,6 +229,12 @@ export const instanceIdSchema = z
   })
   .strict()
 
+export const setActiveInstanceSchema = z
+  .object({
+    id: z.string().min(1).max(64).nullable()
+  })
+  .strict()
+
 export const saveNameSchema = z
   .object({
     id: z.string().min(1).max(64),

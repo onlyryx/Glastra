@@ -96,6 +96,69 @@ describe('InstanceContentService', () => {
     })
   })
 
+  it('reads NeoForge and Forge mod metadata from mods.toml', async () => {
+    const { content, id, directory } = await setup()
+    const neoforge = new AdmZip()
+    neoforge.addFile(
+      'META-INF/neoforge.mods.toml',
+      Buffer.from(
+        [
+          'modLoader="javafml"',
+          'loaderVersion="[66,)"',
+          'license="MIT"',
+          '',
+          '[[mods]]',
+          'modId="sodium"',
+          'version="0.9.4"',
+          'displayName="Sodium"',
+          'authors="jellysquid3, Irmo"',
+          "description='''",
+          'A modern rendering engine.',
+          "'''",
+          '',
+          '[[dependencies.sodium]]',
+          'modId="minecraft"',
+          'mandatory=true'
+        ].join('\n')
+      )
+    )
+    neoforge.writeZip(path.join(directory, 'mods', 'sodium.jar'))
+
+    const forge = new AdmZip()
+    forge.addFile(
+      'META-INF/mods.toml',
+      Buffer.from(
+        [
+          'modLoader="javafml"',
+          '[[mods]]',
+          'modId="jei"',
+          'version="${file.jarVersion}"',
+          'displayName="Just Enough Items"',
+          'authors=["mezz", "shedaniel"]',
+          'description="Recipe viewer"'
+        ].join('\n')
+      )
+    )
+    forge.writeZip(path.join(directory, 'mods', 'jei.jar'))
+
+    const state = await content.getContent(id)
+    const sodium = state.mods.find((mod) => mod.fileName === 'sodium.jar')
+    const jei = state.mods.find((mod) => mod.fileName === 'jei.jar')
+    expect(sodium).toMatchObject({
+      name: 'Sodium',
+      version: '0.9.4',
+      id: 'sodium',
+      description: 'A modern rendering engine.',
+      authors: ['jellysquid3', 'Irmo']
+    })
+    expect(jei).toMatchObject({
+      name: 'Just Enough Items',
+      version: null,
+      id: 'jei',
+      authors: ['mezz', 'shedaniel']
+    })
+  })
+
   it('writes resource pack and shader selections into instance options', async () => {
     const { content, id, directory } = await setup()
     const pack = new AdmZip()

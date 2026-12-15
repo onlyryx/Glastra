@@ -43,7 +43,7 @@ export function VersionsPage(): React.JSX.Element {
   const manifest = useAppStore((state) => state.manifest)
   const manifestStatus = useAppStore((state) => state.manifestStatus)
   const selectedVersionId = useAppStore((state) => state.selectedVersionId)
-  const setSelectedVersion = useAppStore((state) => state.setSelectedVersion)
+  const chooseLaunchVersion = useAppStore((state) => state.chooseLaunchVersion)
   const gameDirectory = useAppStore((state) => state.gameDirectory)
   const refreshManifest = useAppStore((state) => state.refreshManifest)
   const navigate = useAppStore((state) => state.navigate)
@@ -71,8 +71,10 @@ export function VersionsPage(): React.JSX.Element {
     setVisibleCount(PAGE_SIZE)
   }, [filter, deferredQuery])
 
-  const selectVersion = (versionId: string): void => {
-    setSelectedVersion(versionId)
+  const selectVersion = async (versionId: string): Promise<void> => {
+    // A version selected here is meant to be launched from Home. Clear any
+    // active instance so Home shows (and launches) this game version instead.
+    await chooseLaunchVersion(versionId)
     pushToast('toast.versionSelected', 'success', { version: versionId })
     navigate('home')
   }
@@ -254,7 +256,7 @@ export function VersionsPage(): React.JSX.Element {
                     <td className="px-3 py-3.5 text-center">
                       <button
                         type="button"
-                        onClick={() => selectVersion(version.id)}
+                        onClick={() => void selectVersion(version.id)}
                         aria-label={`${t('versions.action.select')} ${version.id}`}
                         title={t('versions.action.select')}
                         className="inline-flex h-9 w-9 items-center justify-center rounded-xl text-ink-300 transition-colors hover:bg-white/80 hover:text-blossom-700"

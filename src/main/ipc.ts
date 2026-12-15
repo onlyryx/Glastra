@@ -71,6 +71,7 @@ import {
   shaderPackSchema,
   saveServerSchema,
   serverIdSchema,
+  setActiveInstanceSchema,
   setActiveProfileSchema,
   settingsPatchSchema
 } from '@shared/schemas'
@@ -497,7 +498,7 @@ export function registerIpc({
   })
 
   handle(IPC.instancesSetActive, async (args): Promise<InstanceState> => {
-    const parsed = instanceIdSchema.safeParse(args[0])
+    const parsed = setActiveInstanceSchema.safeParse(args[0])
     if (!parsed.success) throw validationError('Invalid instance.')
     return instances.setActive(parsed.data.id)
   })

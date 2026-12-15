@@ -35,6 +35,9 @@ const zhCN = {
   'home.hero.description':
     '版本、运行环境与账户，安放在同一处。让进入游戏这件事，重新变得安静、专注。',
   'home.hero.versionLabel': '游戏版本',
+  'home.hero.instances': '实例',
+  'home.hero.versions': '游戏版本',
+  'home.hero.manageInstances': '管理实例',
   'home.hero.latest': '最新正式版',
   'home.hero.launch': '启动游戏',
   'home.hero.launchHint': '启动前会检查 Java 与游戏文件',
@@ -310,6 +313,8 @@ const zhCN = {
   'discover.modpackNoVersions': '该整合包还没有可用版本。',
   'discover.install': '安装',
   'discover.installed': '已安装',
+  'discover.switchVersion': '切换到此版本',
+  'discover.versionInstalled': '这个版本已经安装，无需重复安装。',
   'discover.downloads': '{count} 次下载',
   'discover.versions': '版本',
   'discover.noResults': '没有找到内容',
@@ -611,6 +616,7 @@ const zhCN = {
 
   'a11y.closeDialog': '关闭对话框',
   'a11y.selectVersion': '选择游戏版本',
+  'a11y.selectLaunchTarget': '选择启动目标',
   'a11y.windowControls': '窗口控制',
   'a11y.refreshManifest': '刷新版本清单',
   'a11y.scanJava': '扫描 Java 运行时',
@@ -669,6 +675,9 @@ const enUS: Record<MessageKey, string> = {
   'home.hero.description':
     'Versions, runtimes, and accounts in one quiet place — so getting into the game feels effortless again.',
   'home.hero.versionLabel': 'Game version',
+  'home.hero.instances': 'Instances',
+  'home.hero.versions': 'Game versions',
+  'home.hero.manageInstances': 'Manage instances',
   'home.hero.latest': 'Latest release',
   'home.hero.launch': 'Play',
   'home.hero.launchHint': 'Java and game files are checked first',
@@ -944,6 +953,8 @@ const enUS: Record<MessageKey, string> = {
   'discover.modpackNoVersions': 'This modpack has no downloadable version yet.',
   'discover.install': 'Install',
   'discover.installed': 'Installed',
+  'discover.switchVersion': 'Switch to this version',
+  'discover.versionInstalled': 'This version is already installed.',
   'discover.downloads': '{count} downloads',
   'discover.versions': 'Versions',
   'discover.noResults': 'No results',
@@ -1246,6 +1257,7 @@ const enUS: Record<MessageKey, string> = {
 
   'a11y.closeDialog': 'Close dialog',
   'a11y.selectVersion': 'Select game version',
+  'a11y.selectLaunchTarget': 'Select launch target',
   'a11y.windowControls': 'Window controls',
   'a11y.refreshManifest': 'Refresh version manifest',
   'a11y.scanJava': 'Scan Java runtimes',

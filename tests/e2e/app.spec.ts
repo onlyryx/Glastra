@@ -50,5 +50,21 @@ test('launch and capture Glastra foundation', async () => {
   await page.getByRole('button', { name: '选择 26.3' }).click()
   await expect(page.getByRole('button', { name: '启动游戏' })).toBeVisible()
 
+  // Selecting a version must become the Home launch target, and the Home
+  // trigger must open a picker in place instead of navigating to Instances.
+  const launchTarget = page.locator('main button[aria-haspopup="menu"]')
+  await expect(launchTarget).toHaveAttribute('aria-label', '选择游戏版本')
+  await expect(launchTarget).toContainText('26.3')
+  await launchTarget.click()
+  await expect(page.getByRole('menu')).toBeVisible()
+  await expect(
+    page.getByRole('menu').locator('[data-launch-target="version"]').first()
+  ).toBeVisible()
+  await expect(
+    page.locator('aside').getByRole('button', { name: '首页', exact: true })
+  ).toHaveAttribute('aria-current', 'page')
+  await page.keyboard.press('Escape')
+  await expect(page.getByRole('menu')).toBeHidden()
+
   await app.close()
 })

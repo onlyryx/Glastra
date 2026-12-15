@@ -50,6 +50,84 @@ function metadataAuthors(value: unknown): string[] {
     .filter((entry): entry is string => Boolean(entry))
 }
 
+function parseTomlScalar(raw: string): string | null {
+  const text = raw.trimStart()
+  for (const delimiter of ["'''", '"""']) {
+    if (!text.startsWith(delimiter)) continue
+    const end = text.indexOf(delimiter, delimiter.length)
+    if (end === -1) return null
+    return text.slice(delimiter.length, end).replace(/^\r?\n/, '').trim() || null
+  }
+  if (text.startsWith('"')) {
+    let escaped = false
+    for (let index = 1; index < text.length; index += 1) {
+      const char = text[index]
+      if (escaped) {
+        escaped = false
+      } else if (char === '\\') {
+        escaped = true
+      } else if (char === '"') {
+        const literal = text.slice(0, index + 1)
+        try {
+          return JSON.parse(literal) as string
+        } catch {
+          return literal.slice(1, -1).replace(/\\"/g, '"').replace(/\\n/g, '\n')
+        }
+      }
+    }
+    return null
+  }
+  if (text.startsWith("'")) {
+    const end = text.indexOf("'", 1)
+    return end === -1 ? null : text.slice(1, end)
+  }
+  const lineEnd = text.search(/\r?\n/)
+  const line = lineEnd === -1 ? text : text.slice(0, lineEnd)
+  const value = line.replace(/\s+#.*$/, '').trim()
+  return value || null
+}
+
+/**
+ * Minimal reader for the first `[[mods]]` block in Forge / NeoForge
+ * `mods.toml` descriptors. We only need display metadata, not dependency data.
+ */
+function parseTomlModMetadata(text: string): {
+  id: string | null
+  name: string | null
+  version: string | null
+  description: string | null
+  authors: string[]
+} | null {
+  const marker = /^\s*\[\[mods\]\]\s*(?:#.*)?$/m.exec(text)
+  if (!marker) return null
+  const after = text.slice(marker.index + marker[0].length)
+  const next = /^\s*\[\[/m.exec(after)
+  const block = next ? after.slice(0, next.index) : after
+  const field = (key: string): string | null => {
+    const match = new RegExp(`^[ \\t]*${key}[ \\t]*=[ \\t]*`, 'm').exec(block)
+    if (!match) return null
+    return parseTomlScalar(block.slice(match.index + match[0].length))
+  }
+  const id = field('modId')
+  const version = field('version')
+  const authorLine = /^[ \t]*authors[ \t]*=[ \t]*(.+)$/m.exec(block)?.[1]?.trim() ?? ''
+  const authors = authorLine.startsWith('[')
+    ? [...authorLine.matchAll(/"((?:\\.|[^"])*)"|'([^']*)'/g)]
+        .map((entry) => (entry[1] ?? entry[2] ?? '').replace(/\\"/g, '"'))
+        .filter(Boolean)
+    : (parseTomlScalar(authorLine) ?? '')
+        .split(',')
+        .map((entry) => entry.trim())
+        .filter(Boolean)
+  return {
+    id,
+    name: field('displayName') ?? id,
+    version: version && !/^\$\{[^}]+\}$/.test(version) ? version : null,
+    description: field('description'),
+    authors
+  }
+}
+
 export class InstanceContentService {
   constructor(private readonly instances: InstanceService) {}
 
@@ -235,7 +313,7 @@ export class InstanceContentService {
       if (!info) continue
 
       const enabled = !entry.name.toLowerCase().endsWith('.disabled')
-      const metadata = this.readFabricMetadata(file)
+      const metadata = this.readModMetadata(file)
       mods.push({
         fileName: entry.name,
         name:
@@ -253,7 +331,7 @@ export class InstanceContentService {
     return mods.sort((a, b) => Number(b.enabled) - Number(a.enabled) || a.name.localeCompare(b.name))
   }
 
-  private readFabricMetadata(file: string): {
+  private readModMetadata(file: string): {
     id: string | null
     name: string | null
     version: string | null
@@ -262,16 +340,21 @@ export class InstanceContentService {
   } | null {
     try {
       const zip = new AdmZip(file)
-      const entry = zip.getEntry('fabric.mod.json')
-      if (!entry) return null
-      const raw = JSON.parse(entry.getData().toString('utf8')) as Record<string, unknown>
-      return {
-        id: typeof raw.id === 'string' ? raw.id : null,
-        name: typeof raw.name === 'string' ? raw.name : null,
-        version: typeof raw.version === 'string' ? raw.version : null,
-        description: flattenText(raw.description),
-        authors: metadataAuthors(raw.authors)
+      const fabricEntry = zip.getEntry('fabric.mod.json')
+      if (fabricEntry) {
+        const raw = JSON.parse(fabricEntry.getData().toString('utf8')) as Record<string, unknown>
+        return {
+          id: typeof raw.id === 'string' ? raw.id : null,
+          name: typeof raw.name === 'string' ? raw.name : null,
+          version: typeof raw.version === 'string' ? raw.version : null,
+          description: flattenText(raw.description),
+          authors: metadataAuthors(raw.authors)
+        }
       }
+      const tomlEntry =
+        zip.getEntry('META-INF/neoforge.mods.toml') ?? zip.getEntry('META-INF/mods.toml')
+      if (!tomlEntry) return null
+      return parseTomlModMetadata(tomlEntry.getData().toString('utf8'))
     } catch {
       return null
     }

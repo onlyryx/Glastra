@@ -289,7 +289,7 @@ No authentication bypass will be implemented.
 - [x] Repo cleanup: temporary logs and personal verification scripts removed; 4 maintainer checks kept under `scripts/verify/`
 - [ ] Auto-update channel + code signing (next; requires a published GitHub repository and signing certificate)
 
-## 0.31.0 — Zero-config Microsoft sign-in (current)
+## 0.31.0 — Zero-config Microsoft sign-in (done)
 
 - [x] Bundle Glastra's public Azure client ID as the default (`DEFAULT_MICROSOFT_CLIENT_ID`)
 - [x] Remove the Client ID card from Settings and the configure-first prompt from the account dialog
@@ -297,7 +297,21 @@ No authentication bypass will be implemented.
 - [x] Keep overrides working: `GLASTRA_MS_CLIENT_ID` env > legacy `microsoftClientId` setting > bundled default
 - [x] Unit tests for default / env / legacy priority (127 total); docs split into user and fork sections
 - [x] Published to https://github.com/onlyryx/Glastra with Apache-2.0 and a green Windows CI run
-- [ ] Auto-update channel + code signing (next; waiting on the first GitHub Release and a signing certificate)
+- [x] Published v0.31.0 on GitHub Releases with installer, checksum file and release notes
+
+## 0.32.0 — Launch target & mod version fixes (current)
+
+- [x] Home launch-target picker: choose an instance or a game version from one menu; clicking no longer navigates to Instances
+- [x] Portal-rendered picker so the hero's `overflow-hidden` cannot clip it; internal wheel scrolling no longer closes it; the active section is listed first
+- [x] Selecting a version on Versions (or Home) clears the active instance and becomes Home's launch target; choosing an instance restores instance mode
+- [x] Plain-version mode survives restart; Discover falls back to the first instance; library launch / Discover instance change keep the active target in sync
+- [x] Mod detail marks only the version whose file is installed; other versions offer「切换到此版本」and replace the old jar in place
+- [x] Mod provenance tracker (`.glastra-mods.json`) plus legacy fallbacks (Fabric mod id, historical Modrinth file names)
+- [x] Single install toast: existing dependency skips are quiet; repeated installs show one「这个版本已经安装」message
+- [x] Read Forge / NeoForge `mods.toml` metadata; mark installed resource packs and shaders by exact version
+- [x] Unit tests now 131; `npm run test:e2e` 4 passing; two new Playwright checks cover the reported bugs
+- [x] Published v0.32.0 on GitHub Releases: https://github.com/onlyryx/Glastra/releases/tag/v0.32.0
+- [ ] Auto-update channel + code signing (next)
 
 ## 0.9 — Modpacks & migration
 

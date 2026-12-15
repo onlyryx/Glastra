@@ -1,5 +1,5 @@
 import AdmZip from 'adm-zip'
-import { mkdir, readFile, rename, rm, stat } from 'node:fs/promises'
+import { mkdir, readFile, rename, rm, stat, writeFile } from 'node:fs/promises'
 import path from 'node:path'
 import type {
   GameInstance,
@@ -99,6 +99,25 @@ interface PlanItem {
   version: ModrinthVersion
   folder: InstanceContentFolder
   targetName: string
+}
+
+interface ModInstallRecord {
+  versionId: string
+  versionNumber: string
+  files: string[]
+  installedAt: number
+}
+
+interface ModInstallTracker {
+  schemaVersion: 1
+  projects: Record<string, ModInstallRecord>
+}
+
+/** Provenance for Modrinth mod installs, stored inside the instance folder. */
+const MOD_TRACKER_FILE = '.glastra-mods.json'
+
+function normalizeModFileName(name: string): string {
+  return name.replace(/\.disabled$/i, '')
 }
 
 export class ModrinthService {
@@ -817,6 +836,36 @@ export class ModrinthService {
     return this.content.getContent(instanceId)
   }
 
+  private modTrackerPath(instanceId: string): string {
+    return path.join(this.instances.getDirectory(instanceId), MOD_TRACKER_FILE)
+  }
+
+  private async readModTracker(instanceId: string): Promise<ModInstallTracker> {
+    try {
+      const raw = JSON.parse(await readFile(this.modTrackerPath(instanceId), 'utf8')) as Partial<ModInstallTracker>
+      if (raw.schemaVersion !== 1 || !raw.projects || typeof raw.projects !== 'object') {
+        return { schemaVersion: 1, projects: {} }
+      }
+      const projects: Record<string, ModInstallRecord> = {}
+      for (const [projectId, value] of Object.entries(raw.projects)) {
+        if (!value || typeof value.versionId !== 'string' || !Array.isArray(value.files)) continue
+        projects[projectId] = {
+          versionId: value.versionId,
+          versionNumber: typeof value.versionNumber === 'string' ? value.versionNumber : '',
+          files: value.files.filter((file): file is string => typeof file === 'string'),
+          installedAt: typeof value.installedAt === 'number' ? value.installedAt : 0
+        }
+      }
+      return { schemaVersion: 1, projects }
+    } catch {
+      return { schemaVersion: 1, projects: {} }
+    }
+  }
+
+  private async writeModTracker(instanceId: string, tracker: ModInstallTracker): Promise<void> {
+    await writeFile(this.modTrackerPath(instanceId), `${JSON.stringify(tracker, null, 2)}\n`, 'utf8')
+  }
+
   async install(input: ModrinthInstallInput): Promise<ModrinthInstallResult> {
     const instance = this.instances.getInstance(input.instanceId)
     const project = await this.getProject(input.projectId)
@@ -836,10 +885,12 @@ export class ModrinthService {
     }
 
     const current = await this.content.getContent(instance.id)
-    const installedModIds = new Set(
-      current.mods.map((mod) => mod.id).filter((id): id is string => Boolean(id))
+    const installedNames = new Set(
+      current.mods.map((mod) => normalizeModFileName(mod.fileName))
     )
-    const installedNames = new Set(current.mods.map((mod) => mod.fileName))
+    const modsByNormalizedName = new Map(
+      current.mods.map((mod) => [normalizeModFileName(mod.fileName), mod])
+    )
     const packNames =
       project.projectType === 'resourcepack'
         ? new Set(current.resourcePacks.map((pack) => pack.fileName))
@@ -847,6 +898,55 @@ export class ModrinthService {
           ? new Set(current.shaderPacks.map((pack) => pack.fileName))
           : new Set<string>()
 
+    const tracker = await this.readModTracker(instance.id)
+    let trackerDirty = false
+
+    // Older installs predate the provenance tracker and may not have a Fabric
+    // id matching the Modrinth slug. Any installed file that appears in this
+    // project's Modrinth version list is still recognised as its old version
+    // so a version switch can replace it instead of stacking duplicates.
+    let rootProjectFileNames: Set<string> | null = null
+    if (project.projectType === 'mod' && !tracker.projects[project.id]) {
+      try {
+        const knownVersions = await this.fetchVersions(instance, project)
+        rootProjectFileNames = new Set(
+          knownVersions.flatMap((candidate) =>
+            candidate.files.map((file) => normalizeModFileName(file.fileName))
+          )
+        )
+      } catch {
+        rootProjectFileNames = null
+      }
+    }
+
+    // Files that currently represent this project: recorded provenance first,
+    // then a best-effort fallback on Fabric mod ids for pre-tracker installs.
+    const existingModFilesFor = (target: ModrinthProject): string[] => {
+      const files = new Set<string>()
+      const record = tracker.projects[target.id]
+      if (record) {
+        for (const name of record.files) {
+          const existing = modsByNormalizedName.get(normalizeModFileName(name))
+          if (existing) files.add(existing.fileName)
+        }
+      }
+      for (const mod of current.mods) {
+        if (mod.id && (mod.id === target.slug || mod.id === target.id)) {
+          files.add(mod.fileName)
+        }
+      }
+      if (target.id === project.id && rootProjectFileNames) {
+        for (const mod of current.mods) {
+          if (rootProjectFileNames.has(normalizeModFileName(mod.fileName))) {
+            files.add(mod.fileName)
+          }
+        }
+      }
+      return [...files]
+    }
+
+    let targetAlreadyInstalled = false
+    const replacementFiles = new Set<string>()
     const plans: PlanItem[] = []
     const skipped: Array<{ title: string; reason: string }> = []
     const optional: Array<{ projectId: string; title: string }> = []
@@ -856,7 +956,8 @@ export class ModrinthService {
     const resolve = async (
       targetProject: ModrinthProject,
       targetVersion: ModrinthVersion,
-      required: boolean
+      required: boolean,
+      isRoot = false
     ): Promise<void> => {
       if (plannedProjects.has(targetProject.id) || visiting.has(targetProject.id)) return
       if (targetProject.projectType === 'mod' && !targetVersion.gameVersions.includes(instance.versionId)) {
@@ -872,22 +973,57 @@ export class ModrinthService {
           : targetProject.projectType === 'shader'
             ? 'shaderpacks'
             : 'mods'
-      const alreadyInstalled =
-        targetProject.projectType === 'mod'
-          ? installedModIds.has(targetProject.slug) ||
-            installedModIds.has(targetProject.id) ||
-            installedNames.has(file.fileName)
-          : packNames.has(file.fileName)
-
-      if (alreadyInstalled) {
-        skipped.push({ title: targetProject.title, reason: 'already-installed' })
-        return
-      }
-
       const destination = path.join(this.content.folderPath(instance.id, folder), file.fileName)
-      if (await this.exists(destination)) {
-        skipped.push({ title: targetProject.title, reason: 'file-exists' })
-        return
+
+      if (targetProject.projectType === 'mod') {
+        const existingFiles = existingModFilesFor(targetProject)
+        const record = tracker.projects[targetProject.id]
+        const exactFileInstalled = installedNames.has(normalizeModFileName(file.fileName))
+
+        if (isRoot) {
+          const sameTrackedVersion = Boolean(
+            record && record.versionId === targetVersion.id && existingFiles.length > 0
+          )
+          if (exactFileInstalled || sameTrackedVersion) {
+            targetAlreadyInstalled = true
+            skipped.push({ title: targetProject.title, reason: 'already-installed' })
+            // Remember legacy installs too, so a later version switch can replace them.
+            tracker.projects[targetProject.id] = {
+              versionId: targetVersion.id,
+              versionNumber: targetVersion.versionNumber,
+              files: [file.fileName],
+              installedAt: record?.installedAt ?? Date.now()
+            }
+            trackerDirty = true
+            return
+          }
+          if (await this.exists(destination)) {
+            skipped.push({ title: targetProject.title, reason: 'file-exists' })
+            return
+          }
+          // Installing a different version of an already-installed mod replaces
+          // the old file(s) once the new download has succeeded.
+          for (const existingFile of existingFiles) replacementFiles.add(existingFile)
+        } else {
+          if (exactFileInstalled || existingFiles.length > 0) {
+            skipped.push({ title: targetProject.title, reason: 'already-installed' })
+            return
+          }
+          if (await this.exists(destination)) {
+            skipped.push({ title: targetProject.title, reason: 'file-exists' })
+            return
+          }
+        }
+      } else {
+        const alreadyInstalled = packNames.has(file.fileName)
+        if (alreadyInstalled) {
+          skipped.push({ title: targetProject.title, reason: 'already-installed' })
+          return
+        }
+        if (await this.exists(destination)) {
+          skipped.push({ title: targetProject.title, reason: 'file-exists' })
+          return
+        }
       }
 
       visiting.add(targetProject.id)
@@ -925,7 +1061,7 @@ export class ModrinthService {
       visiting.delete(targetProject.id)
     }
 
-    await resolve(project, version, true)
+    await resolve(project, version, true, true)
 
     const downloads = plans.map((plan) => {
       const file = plan.version.files.find((candidate) => candidate.primary) ?? plan.version.files[0]!
@@ -956,9 +1092,47 @@ export class ModrinthService {
       }
     )
 
+    if (replacementFiles.size > 0) {
+      const plannedNames = new Set(plans.map((plan) => normalizeModFileName(plan.targetName)))
+      for (const existingFile of replacementFiles) {
+        if (plannedNames.has(normalizeModFileName(existingFile))) continue
+        await rm(
+          path.join(this.content.folderPath(instance.id, 'mods'), existingFile),
+          { force: true }
+        ).catch(() => undefined)
+      }
+    }
+
     const updatedContent = await this.content.getContent(instance.id)
+
+    const now = Date.now()
+    for (const { plan } of downloads) {
+      if (plan.project.projectType !== 'mod') continue
+      const file = plan.version.files.find((candidate) => candidate.primary) ?? plan.version.files[0]!
+      tracker.projects[plan.project.id] = {
+        versionId: plan.version.id,
+        versionNumber: plan.version.versionNumber,
+        files: [file.fileName],
+        installedAt: now
+      }
+      trackerDirty = true
+    }
+    // Drop provenance for files that were removed outside Glastra.
+    const survivingMods = new Set(
+      updatedContent.mods.map((mod) => normalizeModFileName(mod.fileName))
+    )
+    for (const [projectId, record] of Object.entries(tracker.projects)) {
+      if (record.files.some((name) => survivingMods.has(normalizeModFileName(name)))) continue
+      delete tracker.projects[projectId]
+      trackerDirty = true
+    }
+    if (trackerDirty && project.projectType === 'mod') {
+      await this.writeModTracker(instance.id, tracker).catch(() => undefined)
+    }
+
     return {
       content: updatedContent,
+      alreadyInstalled: targetAlreadyInstalled,
       installed: downloads.map(({ plan }) => {
         const file = plan.version.files.find((candidate) => candidate.primary) ?? plan.version.files[0]!
         return {

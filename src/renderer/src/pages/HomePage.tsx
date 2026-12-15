@@ -18,7 +18,7 @@ import { useAppStore } from '../store/useAppStore'
 import { PageHeader } from '../components/layout/PageHeader'
 import { CherryScene } from '../components/art/Scenes'
 import { Button } from '../components/ui/Button'
-import { VersionPicker } from '../components/features/versions/VersionPicker'
+import { LaunchTargetPicker } from '../components/features/versions/LaunchTargetPicker'
 import { VersionTypeBadge } from '../components/features/versions/VersionTypeBadge'
 import { formatDate, formatToday, greetingKey, shortenPath } from '../lib/format'
 import { cn } from '../lib/cn'
@@ -111,7 +111,8 @@ export function HomePage(): React.JSX.Element {
   const manifest = useAppStore((state) => state.manifest)
   const manifestStatus = useAppStore((state) => state.manifestStatus)
   const selectedVersionId = useAppStore((state) => state.selectedVersionId)
-  const setSelectedVersion = useAppStore((state) => state.setSelectedVersion)
+  const chooseLaunchVersion = useAppStore((state) => state.chooseLaunchVersion)
+  const chooseLaunchInstance = useAppStore((state) => state.chooseLaunchInstance)
   const java = useAppStore((state) => state.java)
   const javaStatus = useAppStore((state) => state.javaStatus)
   const system = useAppStore((state) => state.system)
@@ -181,43 +182,17 @@ export function HomePage(): React.JSX.Element {
           <h2 className="hero-title mt-4">{t('home.hero.title')}</h2>
 
           <div className="mt-9 flex flex-wrap items-end gap-4">
-            {activeInstance ? (
-              <div className="relative">
-                <p className="mb-2 pl-1 text-[11px] font-medium tracking-[0.14em] text-ink-400">
-                  {t('instance.title')}
-                </p>
-                <button
-                  type="button"
-                  onClick={() => navigate('library')}
-                  className="flex h-16 w-[260px] items-center justify-between gap-3 rounded-[20px] border border-white/90 bg-white/70 px-4 text-left shadow-sm transition-all duration-200 hover:bg-white/95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blossom-400/60"
-                >
-                  <span className="flex min-w-0 flex-col gap-1">
-                    <span className="truncate text-[14px] font-semibold text-ink-900">
-                      {activeInstance.name}
-                    </span>
-                    <span className="pixel-text text-[10.5px] text-ink-400">
-                      {activeInstance.versionId}
-                      {activeInstance.loader === 'fabric'
-                        ? ' · Fabric'
-                        : activeInstance.loader === 'neoforge'
-                          ? ' · NeoForge'
-                          : activeInstance.loader === 'forge'
-                            ? ' · Forge'
-                            : ''}
-                    </span>
-                  </span>
-                  <ChevronRight size={17} className="shrink-0 text-ink-400" />
-                </button>
-              </div>
-            ) : (
-              <VersionPicker
-                manifest={manifest}
-                selectedId={selectedVersionId}
-                installedIds={gameDirectory?.installedVersionIds}
-                onChange={setSelectedVersion}
-                onViewAll={() => navigate('versions')}
-              />
-            )}
+            <LaunchTargetPicker
+              manifest={manifest}
+              selectedVersionId={selectedVersionId}
+              installedVersionIds={gameDirectory?.installedVersionIds}
+              activeInstance={activeInstance}
+              instances={instances?.instances ?? []}
+              onSelectVersion={(id) => void chooseLaunchVersion(id)}
+              onSelectInstance={(instance) => void chooseLaunchInstance(instance)}
+              onViewAllVersions={() => navigate('versions')}
+              onManageInstances={() => navigate('library')}
+            />
             <Button
               variant="primary"
               size="lg"
@@ -399,7 +374,7 @@ export function HomePage(): React.JSX.Element {
                     key={version.id}
                     type="button"
                     onClick={() => {
-                      setSelectedVersion(version.id)
+                      void chooseLaunchVersion(version.id)
                       navigate('versions')
                     }}
                     className="group flex w-full items-center gap-2.5 border-t border-ink-200/35 py-3.5 text-left transition-colors first:border-t-0 hover:bg-white/30 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blossom-400/60"

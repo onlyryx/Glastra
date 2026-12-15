@@ -207,9 +207,15 @@ export class InstanceService {
     return this.getState()
   }
 
-  async setActive(id: string): Promise<InstanceState> {
-    this.findIndex(id)
-    this.data.activeInstanceId = id
+  async setActive(id: string | null): Promise<InstanceState> {
+    if (id === null) {
+      // Plain-version launches have no instance context; clearing the active
+      // instance lets Home fall back to the selected game version.
+      this.data.activeInstanceId = null
+    } else {
+      this.findIndex(id)
+      this.data.activeInstanceId = id
+    }
     await this.persist()
     return this.getState()
   }
@@ -263,11 +269,13 @@ export class InstanceService {
       const raw: unknown = JSON.parse(readFileSync(this.filePath, 'utf8'))
       const parsed = instanceFileSchema.safeParse(raw)
       if (parsed.success) {
-        const activeInstanceId = parsed.data.instances.some(
-          (instance) => instance.id === parsed.data.activeInstanceId
-        )
-          ? parsed.data.activeInstanceId
-          : (parsed.data.instances[0]?.id ?? null)
+        // `null` is a real state (plain-version launch target). Only repair an
+        // id that points to an instance which no longer exists.
+        const activeInstanceId =
+          parsed.data.activeInstanceId === null ||
+          parsed.data.instances.some((instance) => instance.id === parsed.data.activeInstanceId)
+            ? parsed.data.activeInstanceId
+            : (parsed.data.instances[0]?.id ?? null)
 
         return { ...parsed.data, activeInstanceId }
       }

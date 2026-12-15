@@ -22,8 +22,21 @@ node scripts/verify/verify-ui-refresh.mjs
 node scripts/verify/verify-covers-background.mjs
 node scripts/verify/verify-skin-avatar.mjs
 node scripts/verify/verify-skin-refresh.mjs
+node scripts/verify/verify-launch-target.mjs
+node scripts/verify/verify-mod-install.mjs
 ```
 
 `verify-skin-refresh.mjs` exercises the refresh button's error path with a
 fresh throwaway profile (no stored tokens). The success path is covered by
 `tests/unit/microsoft-auth.test.ts`.
+
+`verify-launch-target.mjs` uses the integration profile as-is: it selects a
+version on Versions, checks Home's launch target and menu (including internal
+scrolling), verifies Discover's fallback instance and restores the original
+active instance at the end.
+
+`verify-mod-install.mjs` temporarily adds a Fabric test instance to the
+integration profile, installs a Modrinth mod version, switches to another
+version and installs a mod with an already-present dependency; it asserts the
+single-toast behaviour and on-disk replacement, then restores `instances.json`
+and removes the test instance. It needs internet access to Modrinth.
