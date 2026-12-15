@@ -311,7 +311,22 @@ No authentication bypass will be implemented.
 - [x] Read Forge / NeoForge `mods.toml` metadata; mark installed resource packs and shaders by exact version
 - [x] Unit tests now 131; `npm run test:e2e` 4 passing; two new Playwright checks cover the reported bugs
 - [x] Published v0.32.0 on GitHub Releases: https://github.com/onlyryx/Glastra/releases/tag/v0.32.0
-- [ ] Auto-update channel + code signing (next)
+- [x] Auto-update channel + signing pipeline delivered in 0.33.0
+
+## 0.33.0 — Auto-update, code-signing pipeline & isolated quick instances (current)
+
+- [x] `electron-updater` + GitHub Releases stable channel: startup auto-check, background download, install on quit
+- [x] Settings → Application updates card (check / progress / restart & install / release link); sidebar downloading & ready chip
+- [x] Guard installing while the game is busy; update state machine + unit tests
+- [x] `scripts/build-release.mjs`: build, optional signing, `latest.yml` integrity + `app-update.yml` + Authenticode checks, SHA256SUMS
+- [x] PFX (`CSC_LINK`) and Azure Trusted Signing (`AZURE_TRUSTED_SIGNING_*`) support; `publisherName` wired into update signature verification
+- [x] Self-signed pipeline verification (`verify-signing-pipeline.ps1`); docs for automatic updates and code signing
+- [x] Fix: launching a version from Versions / Home now uses a reusable isolated quick instance instead of the shared `.minecraft`
+- [x] Real Minecraft launch verified: process `--gameDir`, `logs/latest.log` and `options.txt` all land in the quick instance
+- [x] Real auto-update verified: installed v0.33.0 → GitHub Release v0.33.1 → silent restart → v0.33.1
+- [x] 138 unit tests, 4 E2E; new Playwright checks for quick instances, update E2E and signing pipeline
+- [ ] Obtain a trusted Windows code-signing certificate (OV/EV or Azure Trusted Signing) to sign public releases
+- [ ] GitHub Actions release workflow with signing secrets (local release procedure documented for now)
 
 ## 0.9 — Modpacks & migration
 

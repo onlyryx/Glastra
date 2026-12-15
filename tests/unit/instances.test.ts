@@ -83,6 +83,35 @@ describe('InstanceService', () => {
     ).rejects.toThrow()
   })
 
+  it('creates and reuses an isolated quick instance for plain-version launches', async () => {
+    const { service, file, root } = await createService()
+    const first = await service.ensureQuick('26.4.1-rc-3')
+
+    expect(first.instance).toMatchObject({
+      name: '26.4.1-rc-3',
+      versionId: '26.4.1-rc-3',
+      loader: 'vanilla',
+      loaderVersion: null,
+      quick: true
+    })
+    expect(first.state.activeInstanceId).toBe(first.instance.id)
+    expect((await stat(path.join(root, first.instance.id, 'saves'))).isDirectory()).toBe(true)
+    expect((await stat(path.join(root, first.instance.id, 'mods'))).isDirectory()).toBe(true)
+
+    const second = await service.ensureQuick('26.4.1-rc-3')
+    expect(second.instance.id).toBe(first.instance.id)
+    expect(second.state.instances).toHaveLength(1)
+
+    const other = await service.ensureQuick('26.3')
+    expect(other.instance.id).not.toBe(first.instance.id)
+    expect(other.state.instances).toHaveLength(2)
+    expect(other.state.activeInstanceId).toBe(other.instance.id)
+
+    const reloaded = new InstanceService(file, root)
+    expect(reloaded.getState().instances.find((instance) => instance.id === first.instance.id)?.quick).toBe(true)
+    await expect(service.ensureQuick('../evil')).rejects.toThrow()
+  })
+
   it('rejects duplicate names and invalid versions', async () => {
     const { service } = await createService()
     await service.create({ name: 'Survival', versionId: '26.3' })

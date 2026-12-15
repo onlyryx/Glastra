@@ -14,6 +14,7 @@ import { mkdir } from 'node:fs/promises'
 import { pathToFileURL } from 'node:url'
 import type {
   AccountState,
+  AppUpdateState,
   RefreshSkinResult,
   BootstrapData,
   GameDirectoryInfo,
@@ -28,6 +29,7 @@ import type {
   JavaScanResult,
   LaunchResult,
   OpenDirectoryKind,
+  QuickInstanceResult,
   ServerState,
   SystemInfo,
   VersionManifest
@@ -72,11 +74,13 @@ import {
   saveServerSchema,
   serverIdSchema,
   setActiveInstanceSchema,
+  ensureQuickInstanceSchema,
   setActiveProfileSchema,
   settingsPatchSchema
 } from '@shared/schemas'
 import { AppError, toIpcError } from './errors'
 import type { AppPaths } from './services/paths'
+import type { AppUpdateService } from './services/app-update-core'
 import type { SettingsService } from './services/settings'
 import type { JavaService } from './services/java'
 import type { VersionService } from './services/versions'
@@ -123,6 +127,7 @@ interface IpcServices {
   curseforge: CurseForgeService
   modpackTracker: ModpackTrackerService
   mediaAssets: MediaAssetService
+  appUpdate: AppUpdateService
   fabric: FabricService
   neoforge: NeoForgeService
   forge: ForgeService
@@ -198,6 +203,7 @@ export function registerIpc({
   curseforge,
   modpackTracker,
   mediaAssets,
+  appUpdate,
   fabric,
   neoforge,
   forge,
@@ -231,6 +237,10 @@ export function registerIpc({
       hasCustomBackground: mediaAssets.hasCustomBackground()
     }
   })
+
+  handle(IPC.appUpdateGetState, (): AppUpdateState => appUpdate.getState())
+  handle(IPC.appUpdateCheck, (): Promise<AppUpdateState> => appUpdate.check())
+  handle(IPC.appUpdateInstall, (): AppUpdateState => appUpdate.install())
 
   const chooseImageFile = async (kind: 'background' | 'cover'): Promise<string | null> => {
     const english = settings.get().language === 'en-US'
@@ -501,6 +511,12 @@ export function registerIpc({
     const parsed = setActiveInstanceSchema.safeParse(args[0])
     if (!parsed.success) throw validationError('Invalid instance.')
     return instances.setActive(parsed.data.id)
+  })
+
+  handle(IPC.instancesEnsureQuick, async (args): Promise<QuickInstanceResult> => {
+    const parsed = ensureQuickInstanceSchema.safeParse(args[0])
+    if (!parsed.success) throw validationError('Invalid game version.')
+    return instances.ensureQuick(parsed.data.versionId)
   })
 
   handle(IPC.instancesOpenDirectory, async (args) => {

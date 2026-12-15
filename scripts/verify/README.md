@@ -24,6 +24,7 @@ node scripts/verify/verify-skin-avatar.mjs
 node scripts/verify/verify-skin-refresh.mjs
 node scripts/verify/verify-launch-target.mjs
 node scripts/verify/verify-mod-install.mjs
+node scripts/verify/verify-quick-instance.mjs
 ```
 
 `verify-skin-refresh.mjs` exercises the refresh button's error path with a
@@ -40,3 +41,28 @@ integration profile, installs a Modrinth mod version, switches to another
 version and installs a mod with an already-present dependency; it asserts the
 single-toast behaviour and on-disk replacement, then restores `instances.json`
 and removes the test instance. It needs internet access to Modrinth.
+
+`verify-quick-instance.mjs` selects `26.3` on Versions and launches it for real
+with the integration profile. It asserts that a reusable quick instance is
+created, inspects the running Java process `--gameDir`, and checks that
+`logs/latest.log` + `options.txt` land inside the instance. It stops the game,
+restores `instances.json` and removes the quick instance.
+
+Code-signing pipeline check (temporary self-signed certificate, test build only;
+does not touch `release/` or publish anything):
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File scripts\verify\verify-signing-pipeline.ps1
+```
+
+Real auto-update check (needs the installed Glastra older than the latest
+GitHub Release **with** `latest.yml`; run after publishing a newer version):
+
+```powershell
+node scripts/verify/verify-update-e2e.mjs --to=0.33.1
+```
+
+It launches the installed app in a dedicated profile, waits for the automatic
+check → download → "Restart & install", verifies the installed `app.asar`
+version changed, then opens the updated app to confirm the UI. It never touches
+the user's real profile and closes only Glastra processes it started.

@@ -336,6 +336,12 @@ export function LaunchDialog(): React.JSX.Element {
             />
           </div>
 
+          {!launchTarget?.instanceId && version && (
+            <p className="mt-3 rounded-xl border border-blossom-200/70 bg-blossom-50/60 px-3.5 py-2.5 text-[10.5px] leading-relaxed text-blossom-700">
+              {t('launch.quickInstanceHint')}
+            </p>
+          )}
+
           {(errored || exited) && <LogPanel logs={game.logs} />}
         </div>
       )}

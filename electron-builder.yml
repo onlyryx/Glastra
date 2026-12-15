@@ -1,6 +1,14 @@
 appId: com.glastra.launcher
 productName: Glastra
 copyright: Copyright © 2026 Glastra
+# Auto-update feed: electron-builder writes app-update.yml into the app and
+# latest.yml next to the installer. Publish latest.yml + the .blockmap together
+# with every GitHub Release (see docs/AUTO-UPDATE.md).
+publish:
+  provider: github
+  owner: onlyryx
+  repo: Glastra
+  releaseType: release
 directories:
   output: release
   buildResources: build

@@ -235,6 +235,12 @@ export const setActiveInstanceSchema = z
   })
   .strict()
 
+export const ensureQuickInstanceSchema = z
+  .object({
+    versionId: z.string().min(1).max(64)
+  })
+  .strict()
+
 export const saveNameSchema = z
   .object({
     id: z.string().min(1).max(64),

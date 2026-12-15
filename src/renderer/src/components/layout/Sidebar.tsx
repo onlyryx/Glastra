@@ -4,6 +4,7 @@ import {
   Compass,
   House,
   Library,
+  RefreshCw,
   Server,
   Settings2,
   type LucideIcon
@@ -36,7 +37,29 @@ export function Sidebar(): React.JSX.Element {
   const accounts = useAppStore((state) => state.accounts)
   const game = useAppStore((state) => state.game)
   const setAccountDialogOpen = useAppStore((state) => state.setAccountDialogOpen)
+  const appUpdate = useAppStore((state) => state.appUpdate)
+  const installUpdate = useAppStore((state) => state.installUpdate)
   const gameRunning = game.phase === 'running'
+  const gameBusy =
+    game.phase === 'checking' ||
+    game.phase === 'downloading' ||
+    game.phase === 'java' ||
+    game.phase === 'launching' ||
+    game.phase === 'running'
+  const updateChipStatus =
+    appUpdate?.status === 'available' ||
+    appUpdate?.status === 'downloading' ||
+    appUpdate?.status === 'downloaded'
+      ? appUpdate.status
+      : null
+  const updateChipText =
+    updateChipStatus === 'downloaded'
+      ? t('sidebar.updateReady', { version: appUpdate?.latestVersion ?? '' })
+      : updateChipStatus === 'downloading'
+        ? t('sidebar.updateDownloading', { percent: Math.round(appUpdate?.percent ?? 0) })
+        : updateChipStatus === 'available'
+          ? t('sidebar.updateAvailable', { version: appUpdate?.latestVersion ?? '' })
+          : ''
 
   return (
     <aside className="sidebar-surface relative z-10 flex w-[264px] shrink-0 flex-col px-4 pb-5 pt-6">
@@ -114,6 +137,27 @@ export function Sidebar(): React.JSX.Element {
             </span>
           </button>
         </nav>
+
+        {updateChipStatus && (
+          <button
+            type="button"
+            data-update-chip={updateChipStatus}
+            onClick={() => {
+              if (updateChipStatus === 'downloaded' && !gameBusy) {
+                void installUpdate()
+              } else {
+                navigate('settings')
+              }
+            }}
+            className="mb-3 flex w-full items-center gap-2 rounded-2xl border border-blossom-200/80 bg-blossom-50/75 px-3 py-2.5 text-left text-[10.5px] font-medium text-blossom-700 transition-colors hover:bg-blossom-100/80"
+          >
+            <RefreshCw
+              size={13}
+              className={cn('shrink-0', updateChipStatus === 'downloading' && 'animate-spin')}
+            />
+            <span className="min-w-0 flex-1 truncate">{updateChipText}</span>
+          </button>
+        )}
 
         <div className="flex items-center justify-between border-t border-ink-200/40 px-2 pt-4">
           <span className="flex items-center gap-1.5 text-[10px] text-ink-400">

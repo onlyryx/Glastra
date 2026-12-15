@@ -1,5 +1,9 @@
 export const IPC = {
   appBootstrap: 'app:bootstrap',
+  appUpdateGetState: 'app-update:get-state',
+  appUpdateCheck: 'app-update:check',
+  appUpdateInstall: 'app-update:install',
+  appUpdateStateChanged: 'app-update:state-changed',
   appClipboardWrite: 'app:clipboard-write',
   appCustomBackground: 'app:custom-background',
   appChooseBackground: 'app:choose-background',
@@ -23,6 +27,7 @@ export const IPC = {
   instancesExport: 'instances:export',
   instancesImport: 'instances:import',
   instancesSetActive: 'instances:set-active',
+  instancesEnsureQuick: 'instances:ensure-quick',
   instancesOpenDirectory: 'instances:open-directory',
   instancesContent: 'instances:content',
   instancesSaves: 'instances:saves',

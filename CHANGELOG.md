@@ -3,6 +3,27 @@
 本项目遵循「一整版验收通过后再发版」的节奏，版本号采用 `MAJOR.MINOR.PATCH`。
 完整的历史清单见 [docs/ROADMAP.md](docs/ROADMAP.md)。
 
+## 0.33.0 — 2026-12-16
+
+**自动更新**
+- 接入 `electron-updater` 6.8.11 与 GitHub Releases 稳定通道：启动约 5 秒后自动检查、后台自动下载，退出应用时自动安装；设置 →「应用更新」提供手动检查、下载进度、重启并安装、更新说明入口。
+- 侧栏显示「下载中」/「已就绪 · 重启安装」提示，下载完成后弹出单条 toast；游戏运行或更新未就绪时禁止重启安装。
+- `electron-builder.yml` 显式配置 GitHub 发布源；`scripts/build-release.mjs` 在**打包后**校验 `latest.yml` 的版本 / 大小 / SHA-512、`app-update.yml`、生成 `SHA256SUMS` 并检查 Authenticode 签名。
+- 发布时必须同时上传 `.exe`、`.exe.blockmap`、`latest.yml` 与 `SHA256SUMS`；完整流程见 [docs/AUTO-UPDATE.md](docs/AUTO-UPDATE.md)。
+
+**代码签名管线**
+- 支持 PFX（`CSC_LINK` / `CSC_KEY_PASSWORD`）与 Azure Trusted Signing（`AZURE_TRUSTED_SIGNING_*` + Entra 凭据）；`--require-signing` 在缺少凭据或签名不可信时使构建失败。
+- 签名构建会把证书发布者写入 `app-update.yml` 的 `publisherName`，从而启用 electron-updater 的安装包 Authenticode / 发布者校验；构建脚本强制检查该字段存在。
+- 新增 `scripts/verify/verify-signing-pipeline.ps1`：用临时自签名证书验证“签名 → Authenticode 校验 → 更新元数据 → publisherName”全链路（仅本地测试，不发布自签名包）。
+- 新增 [docs/CODE-SIGNING.md](docs/CODE-SIGNING.md)，涵盖两种签名方式、证书轮换、CI Secrets 与 SmartScreen 说明。
+- 当前没有可用的可信代码签名证书，因此公开 Release 仍是 **unsigned**；签名管线已就绪并验证。
+
+**快速实例隔离修复**
+- 修复从版本页 / 首页选择版本直接启动时落入共享 `.minecraft`（或设置的游戏目录）的问题：首次启动自动创建并复用独立「快速实例」（`instances/<id>`，`quick: true`），存档、模组、设置与日志均写入实例目录。
+- 快速实例按 Minecraft 版本复用；启动/运行对话框显示快速实例名，后续可从实例库像普通实例一样管理；启动前提示将创建独立实例。
+- 已在真实 Minecraft 26.3 启动中核对进程 `--gameDir` 与实例内 `logs/latest.log` / `options.txt`；旧的 `.minecraft` 数据不会被自动迁移。
+- 单元测试 138 个通过（新增 7 个：快速实例创建/复用与更新状态机）；新增 `verify-quick-instance.mjs`、`verify-update-e2e.mjs`、`verify-signing-pipeline.ps1` 维护者核验脚本。
+
 ## 0.32.0 — 2026-12-16
 
 **启动目标与模组版本修复**

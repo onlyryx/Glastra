@@ -3,6 +3,7 @@ import { IPC } from '@shared/ipc'
 import type {
   AccountState,
   AppSettings,
+  AppUpdateState,
   BootstrapData,
   RefreshSkinResult,
   CreateInstanceInput,
@@ -45,6 +46,7 @@ import type {
   ModrinthSearchInput,
   ModrinthSearchResult,
   ModrinthVersion,
+  QuickInstanceResult,
   RenameInstanceInput,
   UpdateInstanceInput,
   SaveOfflineProfileInput,
@@ -57,6 +59,16 @@ import type {
 } from '@shared/models'
 
 const api: GlastraApi = {
+  updates: {
+    getState: (): Promise<IpcResult<AppUpdateState>> => ipcRenderer.invoke(IPC.appUpdateGetState),
+    check: (): Promise<IpcResult<AppUpdateState>> => ipcRenderer.invoke(IPC.appUpdateCheck),
+    install: (): Promise<IpcResult<AppUpdateState>> => ipcRenderer.invoke(IPC.appUpdateInstall),
+    onStateChange: (listener: (state: AppUpdateState) => void): (() => void) => {
+      const handler = (_event: IpcRendererEvent, state: AppUpdateState): void => listener(state)
+      ipcRenderer.on(IPC.appUpdateStateChanged, handler)
+      return () => ipcRenderer.removeListener(IPC.appUpdateStateChanged, handler)
+    }
+  },
   clipboard: {
     // Sandboxed preloads cannot use Electron's clipboard module directly, so
     // writes are forwarded to the main process.
@@ -238,6 +250,8 @@ const api: GlastraApi = {
       ipcRenderer.invoke(IPC.instancesRemoveCover, { id }),
     setActive: (id: string | null): Promise<IpcResult<InstanceState>> =>
       ipcRenderer.invoke(IPC.instancesSetActive, { id }),
+    ensureQuick: (versionId: string): Promise<IpcResult<QuickInstanceResult>> =>
+      ipcRenderer.invoke(IPC.instancesEnsureQuick, { versionId }),
     openDirectory: (id: string): Promise<IpcResult<null>> =>
       ipcRenderer.invoke(IPC.instancesOpenDirectory, { id }),
     content: (id: string): Promise<IpcResult<InstanceContent>> =>

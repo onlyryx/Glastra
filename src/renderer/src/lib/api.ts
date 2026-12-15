@@ -1,6 +1,7 @@
 import type {
   AccountState,
   AppSettings,
+  AppUpdateState,
   BootstrapData,
   RefreshSkinResult,
   CreateInstanceInput,
@@ -43,6 +44,7 @@ import type {
   ModrinthSearchResult,
   ModrinthVersion,
   OpenDirectoryKind,
+  QuickInstanceResult,
   RenameInstanceInput,
   UpdateInstanceInput,
   SaveOfflineProfileInput,
@@ -75,6 +77,13 @@ export async function unwrap<T>(result: Promise<IpcResult<T>>): Promise<T> {
 }
 
 export const api = {
+  updates: {
+    getState: (): Promise<AppUpdateState> => unwrap(window.glastra.updates.getState()),
+    check: (): Promise<AppUpdateState> => unwrap(window.glastra.updates.check()),
+    install: (): Promise<AppUpdateState> => unwrap(window.glastra.updates.install()),
+    onStateChange: (listener: (state: AppUpdateState) => void): (() => void) =>
+      window.glastra.updates.onStateChange(listener)
+  },
   clipboard: {
     writeText: (text: string): Promise<void> => window.glastra.clipboard.writeText(text)
   },
@@ -213,6 +222,8 @@ export const api = {
     removeCover: (id: string): Promise<null> => unwrap(window.glastra.instances.removeCover(id)),
     setActive: (id: string | null): Promise<InstanceState> =>
       unwrap(window.glastra.instances.setActive(id)),
+    ensureQuick: (versionId: string): Promise<QuickInstanceResult> =>
+      unwrap(window.glastra.instances.ensureQuick(versionId)),
     openDirectory: (id: string): Promise<null> =>
       unwrap(window.glastra.instances.openDirectory(id)),
     content: (id: string): Promise<InstanceContent> =>

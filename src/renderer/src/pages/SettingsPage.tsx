@@ -30,7 +30,7 @@ import { Button } from '../components/ui/Button'
 import { SegmentedControl } from '../components/ui/SegmentedControl'
 import { Switch } from '../components/ui/Switch'
 import { GlastraMark } from '../components/art/Marks'
-import { javaSourceKey, shortenPath } from '../lib/format'
+import { formatBytes, javaSourceKey, shortenPath } from '../lib/format'
 import { cn } from '../lib/cn'
 
 function clamp(value: number, min: number, max: number): number {
@@ -173,6 +173,11 @@ export function SettingsPage(): React.JSX.Element {
   const useOfficialGameDirectory = useAppStore((state) => state.useOfficialGameDirectory)
   const resetGameDirectory = useAppStore((state) => state.resetGameDirectory)
   const openDirectory = useAppStore((state) => state.openDirectory)
+  const appUpdate = useAppStore((state) => state.appUpdate)
+  const checkForUpdates = useAppStore((state) => state.checkForUpdates)
+  const installUpdate = useAppStore((state) => state.installUpdate)
+  const openExternal = useAppStore((state) => state.openExternal)
+  const gamePhase = useAppStore((state) => state.game.phase)
   const [resolutionMode, setResolutionMode] = useState('default')
   const [widthInput, setWidthInput] = useState('1280')
   const [heightInput, setHeightInput] = useState('800')
@@ -234,6 +239,71 @@ export function SettingsPage(): React.JSX.Element {
     : gameDirectory?.isDefault
       ? t('settings.gameDirectory.default')
       : t('settings.gameDirectory.custom')
+
+  const updateStatus = appUpdate?.status ?? 'idle'
+  const updateVersion = appUpdate?.latestVersion ?? null
+  const updatePercent = appUpdate?.percent ?? 0
+  const gameBusy =
+    gamePhase === 'checking' ||
+    gamePhase === 'downloading' ||
+    gamePhase === 'java' ||
+    gamePhase === 'launching' ||
+    gamePhase === 'running'
+  const releaseUrl = updateVersion
+    ? `https://github.com/onlyryx/Glastra/releases/tag/v${updateVersion}`
+    : 'https://github.com/onlyryx/Glastra/releases'
+  const canCheckUpdate =
+    updateStatus !== 'checking' &&
+    updateStatus !== 'available' &&
+    updateStatus !== 'downloading' &&
+    updateStatus !== 'downloaded' &&
+    updateStatus !== 'installing' &&
+    updateStatus !== 'disabled'
+  let updateTitle = t('settings.update.idleTitle')
+  let updateDetail = t('settings.update.idleDetail')
+  if (updateStatus === 'disabled') {
+    updateTitle = t('settings.update.disabledTitle')
+    updateDetail = t('settings.update.disabledDetail')
+  } else if (updateStatus === 'checking') {
+    updateTitle = t('settings.update.checking')
+    updateDetail = t('settings.update.checkingDetail')
+  } else if (updateStatus === 'available') {
+    updateTitle = t('settings.update.availableTitle', { version: updateVersion ?? '' })
+    updateDetail = t('settings.update.availableDetail')
+  } else if (updateStatus === 'downloading') {
+    updateTitle = t('settings.update.downloadingTitle', { version: updateVersion ?? '' })
+    updateDetail =
+      (appUpdate?.total ?? 0) > 0
+        ? t('settings.update.downloadingDetail', {
+            percent: Math.round(updatePercent),
+            transferred: formatBytes(appUpdate?.transferred ?? 0),
+            total: formatBytes(appUpdate?.total ?? 0)
+          })
+        : t('settings.update.availableDetail')
+  } else if (updateStatus === 'downloaded') {
+    updateTitle = t('settings.update.readyTitle', { version: updateVersion ?? '' })
+    updateDetail = t('settings.update.readyDetail')
+  } else if (updateStatus === 'not-available') {
+    updateTitle = t('settings.update.upToDateTitle')
+    updateDetail = t('settings.update.upToDateDetail', { version: system.appVersion })
+  } else if (updateStatus === 'installing') {
+    updateTitle = t('settings.update.installingTitle', { version: updateVersion ?? '' })
+    updateDetail = t('settings.update.installingDetail')
+  } else if (updateStatus === 'error') {
+    updateTitle = t('settings.update.failedTitle')
+    const rawError = appUpdate?.error ?? ''
+    if (/latest\.yml|404/i.test(rawError)) {
+      updateDetail = t('settings.update.errorFeed')
+    } else if (/signature|ERR_UPDATER_INVALID_SIGNATURE/i.test(rawError)) {
+      updateDetail = t('settings.update.errorSignature')
+    } else if (/ENOTFOUND|ETIMEDOUT|ECONN|getaddrinfo|network/i.test(rawError)) {
+      updateDetail = t('settings.update.errorNetwork')
+    } else {
+      updateDetail = rawError
+        ? `${t('settings.update.failedDetail')} ${rawError}`
+        : t('settings.update.failedDetail')
+    }
+  }
 
   return (
     <div>
@@ -580,6 +650,93 @@ export function SettingsPage(): React.JSX.Element {
           </div>
         </SettingsCard>
       </div>
+
+      <SettingsCard
+        icon={RefreshCw}
+        title={t('settings.update.title')}
+        className="mt-5"
+        actions={
+          updateStatus === 'downloaded' ? (
+            <Badge variant="pink">{t('settings.update.badgeReady')}</Badge>
+          ) : undefined
+        }
+      >
+        <div className="flex flex-wrap items-center gap-x-5 gap-y-3">
+          <div className="min-w-0 flex-1">
+            <div className="flex flex-wrap items-center gap-2">
+              <p
+                className="text-[12.5px] font-semibold text-ink-800"
+                data-update-status={updateStatus}
+              >
+                {updateTitle}
+              </p>
+              <span className="text-[10px] text-ink-300">v{system.appVersion}</span>
+            </div>
+            <p className="mt-1 text-[11px] leading-relaxed text-ink-500" data-update-detail>
+              {updateDetail}
+            </p>
+            {updateStatus === 'downloading' && (
+              <div className="mt-2.5 h-1.5 max-w-[460px] overflow-hidden rounded-full bg-white/70">
+                <div
+                  className="h-full rounded-full bg-blossom-500 transition-[width] duration-300"
+                  style={{ width: `${Math.min(100, Math.max(0, updatePercent))}%` }}
+                />
+              </div>
+            )}
+            {updateStatus === 'downloaded' && gameBusy && (
+              <p className="mt-1.5 text-[10.5px] text-wood-700">
+                {t('settings.update.gameBusyHint')}
+              </p>
+            )}
+          </div>
+          <div className="flex shrink-0 flex-wrap items-center gap-2">
+            {updateVersion && updateStatus !== 'disabled' && (
+              <Button
+                variant="ghost"
+                size="sm"
+                rightIcon={<ExternalLink size={11} />}
+                onClick={() => void openExternal(releaseUrl)}
+              >
+                {t('settings.update.viewRelease')}
+              </Button>
+            )}
+            {updateStatus === 'downloaded' || updateStatus === 'installing' ? (
+              <Button
+                variant="primary"
+                size="sm"
+                data-update-action="install"
+                loading={updateStatus === 'installing'}
+                disabled={gameBusy || updateStatus === 'installing'}
+                leftIcon={<RefreshCw size={12} />}
+                onClick={() => void installUpdate()}
+              >
+                {updateStatus === 'installing'
+                  ? t('settings.update.installing')
+                  : t('settings.update.restart')}
+              </Button>
+            ) : (
+              <Button
+                variant="secondary"
+                size="sm"
+                data-update-action="check"
+                loading={updateStatus === 'checking'}
+                disabled={!canCheckUpdate}
+                leftIcon={<RefreshCw size={12} />}
+                onClick={() => void checkForUpdates()}
+              >
+                {updateStatus === 'error'
+                  ? t('settings.update.retry')
+                  : updateStatus === 'checking'
+                    ? t('settings.update.checking')
+                    : t('settings.update.check')}
+              </Button>
+            )}
+          </div>
+        </div>
+        <p className="mt-3 text-[10px] leading-relaxed text-ink-400">
+          {t('settings.update.note')}
+        </p>
+      </SettingsCard>
 
       <SettingsCard
         icon={FolderOpen}

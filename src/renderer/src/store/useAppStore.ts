@@ -2,6 +2,7 @@ import { create } from 'zustand'
 import type {
   AccountState,
   AppSettings,
+  AppUpdateState,
   CreateInstanceInput,
   MicrosoftDeviceCode,
   MicrosoftLoginResult,
@@ -91,6 +92,7 @@ interface AppState {
   launchDialogOpen: boolean
   launchTarget: LaunchTarget | null
   game: GameState
+  appUpdate: AppUpdateState | null
   toasts: Toast[]
   initialize: () => Promise<void>
   navigate: (route: Route) => void
@@ -139,6 +141,9 @@ interface AppState {
   launchGame: (versionId: string, instanceId?: string, serverId?: string) => Promise<boolean>
   stopGame: () => Promise<void>
   setGameState: (state: GameState) => void
+  setAppUpdateState: (state: AppUpdateState) => void
+  checkForUpdates: () => Promise<void>
+  installUpdate: () => Promise<void>
   openDirectory: (kind: OpenDirectoryKind) => Promise<void>
   openExternal: (url: string) => Promise<void>
   setSelectedVersion: (id: string) => void
@@ -185,6 +190,7 @@ export const useAppStore = create<AppState>((set, get) => ({
   launchDialogOpen: false,
   launchTarget: null,
   game: IDLE_GAME,
+  appUpdate: null,
   toasts: [],
 
   initialize: () => {
@@ -681,7 +687,24 @@ export const useAppStore = create<AppState>((set, get) => ({
   launchGame: async (versionId, instanceId, serverId) => {
     try {
       set({ launchDialogOpen: true })
-      const result = await api.game.launch(versionId, instanceId, serverId)
+      let resolvedInstanceId = instanceId
+      if (!resolvedInstanceId) {
+        // A plain version launch gets its own isolated quick instance so saves
+        // and mods never land in the shared / official .minecraft folder.
+        const prepared = await api.instances.ensureQuick(versionId)
+        resolvedInstanceId = prepared.instance.id
+        set((state) => ({
+          instances: prepared.state,
+          launchTarget: state.launchTarget
+            ? {
+                ...state.launchTarget,
+                instanceId: prepared.instance.id,
+                instanceName: prepared.instance.name
+              }
+            : state.launchTarget
+        }))
+      }
+      const result = await api.game.launch(versionId, resolvedInstanceId, serverId)
 
       if (!result.started) {
         get().pushToast('toast.launchError', 'error')
@@ -709,6 +732,39 @@ export const useAppStore = create<AppState>((set, get) => ({
     if (game.phase === 'running' && !wasRunning) {
       void get().loadInstances()
       void get().loadServers()
+    }
+  },
+
+  setAppUpdateState: (state) => {
+    const previous = get().appUpdate
+    set({ appUpdate: state })
+    if (state.status === 'downloaded' && previous?.status !== 'downloaded') {
+      get().pushToast('update.downloadedToast', 'success', {
+        version: state.latestVersion ?? ''
+      })
+    }
+  },
+
+  checkForUpdates: async () => {
+    try {
+      const state = await api.updates.check()
+      get().setAppUpdateState(state)
+      if (state.status === 'not-available') {
+        get().pushToast('update.notAvailableToast', 'info')
+      } else if (state.status === 'error') {
+        get().pushToast('update.checkFailedToast', 'error')
+      }
+    } catch {
+      get().pushToast('update.checkFailedToast', 'error')
+    }
+  },
+
+  installUpdate: async () => {
+    try {
+      const state = await api.updates.install()
+      set({ appUpdate: state })
+    } catch {
+      get().pushToast('update.installFailedToast', 'error')
     }
   },
 

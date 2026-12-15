@@ -6,6 +6,7 @@ import { AppShell } from './components/layout/AppShell'
 import { BootError, BootScreen } from './components/BootScreen'
 import { ErrorBoundary } from './components/ErrorBoundary'
 import { useGameBridge } from './lib/useGameBridge'
+import { useUpdateBridge } from './lib/useUpdateBridge'
 
 export default function App(): React.JSX.Element {
   const initialize = useAppStore((state) => state.initialize)
@@ -19,6 +20,7 @@ export default function App(): React.JSX.Element {
   }, [initialize])
 
   useGameBridge()
+  useUpdateBridge()
 
   const language = settings?.language ?? detectLanguage(navigator.language)
 

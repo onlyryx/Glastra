@@ -1,5 +1,6 @@
 import { app, BrowserWindow, Menu, session } from 'electron'
 import path from 'node:path'
+import { IPC } from '@shared/ipc'
 import { SettingsService } from './services/settings'
 import { resolveAppPaths, setGameDirectory } from './services/paths'
 import { initLogger, logger } from './services/logger'
@@ -23,6 +24,7 @@ import { InstanceUsageService } from './services/instance-usage'
 import { InstanceCleanupService } from './services/instance-cleanup'
 import { CurseForgeService } from './services/curseforge'
 import { MediaAssetService } from './services/media-assets'
+import { createAppUpdateService } from './services/app-updater'
 import { ModrinthService } from './services/modrinth'
 import { createMirroredFetch } from './services/mirror'
 import { registerIpc } from './ipc'
@@ -135,6 +137,24 @@ if (!singleInstance) {
       appVersion: app.getVersion(),
       getWindow: getMainWindow
     })
+    const appUpdate = createAppUpdateService({
+      isGameBusy: () => {
+        const phase = game.getState().phase
+        return (
+          phase === 'checking' ||
+          phase === 'downloading' ||
+          phase === 'java' ||
+          phase === 'launching' ||
+          phase === 'running'
+        )
+      },
+      onChange: (state) => {
+        const window = getMainWindow()
+        if (window && !window.isDestroyed()) {
+          window.webContents.send(IPC.appUpdateStateChanged, state)
+        }
+      }
+    })
 
     installApplicationMenu()
     registerIpc({
@@ -157,6 +177,7 @@ if (!singleInstance) {
       curseforge,
       modpackTracker,
       mediaAssets,
+      appUpdate,
       fabric,
       neoforge,
       forge,
@@ -165,6 +186,8 @@ if (!singleInstance) {
     configureSession()
 
     await createMainWindow(paths)
+    appUpdate.start()
+    app.on('before-quit', () => appUpdate.stop())
 
     logger.info('Glastra started', {
       version: app.getVersion(),

@@ -22,7 +22,8 @@ const instanceSchema = z.object({
   loader: z.enum(['vanilla', 'fabric', 'neoforge', 'forge']).default('vanilla'),
   loaderVersion: z.string().min(1).max(64).nullable().default(null),
   createdAt: z.number(),
-  lastPlayedAt: z.number().nullable()
+  lastPlayedAt: z.number().nullable(),
+  quick: z.boolean().optional()
 })
 
 const instanceFileSchema = z.object({
@@ -96,6 +97,52 @@ export class InstanceService {
     this.data.activeInstanceId = instance.id
     await this.persist()
     return this.getState()
+  }
+
+  /**
+   * Returns the isolated vanilla instance used when a plain game version is
+   * launched from Home / Quick Join. Reuses one instance per version so saves
+   * and mods stay together instead of being written into the shared game or
+   * official `.minecraft` directory.
+   */
+  async ensureQuick(versionId: string): Promise<{ state: InstanceState; instance: GameInstance }> {
+    this.assertVersionId(versionId)
+
+    const existing = this.data.instances.find(
+      (instance) =>
+        instance.quick === true &&
+        instance.versionId === versionId &&
+        instance.loader === 'vanilla' &&
+        instance.loaderVersion === null
+    )
+    if (existing) {
+      this.data.activeInstanceId = existing.id
+      await this.persist()
+      return { state: this.getState(), instance: { ...existing } }
+    }
+
+    this.assertCapacity()
+    const name = this.nextAvailableName(versionId)
+    const instance: GameInstance = {
+      id: randomUUID(),
+      name,
+      versionId,
+      loader: 'vanilla',
+      loaderVersion: null,
+      createdAt: Date.now(),
+      lastPlayedAt: null,
+      quick: true
+    }
+    const directory = path.join(this.instancesRoot, instance.id)
+    await mkdir(directory, { recursive: true })
+    await Promise.all(
+      INSTANCE_FOLDERS.map((folder) => mkdir(path.join(directory, folder), { recursive: true }))
+    )
+
+    this.data.instances.push(instance)
+    this.data.activeInstanceId = instance.id
+    await this.persist()
+    return { state: this.getState(), instance: { ...instance } }
   }
 
   /**

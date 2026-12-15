@@ -135,6 +135,13 @@ export interface GameInstance {
   loaderVersion: string | null
   createdAt: number
   lastPlayedAt: number | null
+  /** True for isolated instances created automatically for a plain version launch. */
+  quick?: boolean
+}
+
+export interface QuickInstanceResult {
+  state: InstanceState
+  instance: GameInstance
 }
 
 export interface FabricLoaderVersion {
@@ -711,7 +718,41 @@ export interface LaunchResult {
   message: string | null
 }
 
+export type AppUpdateStatus =
+  | 'disabled'
+  | 'idle'
+  | 'checking'
+  | 'available'
+  | 'downloading'
+  | 'downloaded'
+  | 'not-available'
+  | 'installing'
+  | 'error'
+
+export interface AppUpdateState {
+  status: AppUpdateStatus
+  /** False in development / non-Windows builds where auto-update is unavailable. */
+  supported: boolean
+  currentVersion: string
+  latestVersion: string | null
+  releaseName: string | null
+  releaseNotes: string | null
+  releaseDate: string | null
+  percent: number | null
+  bytesPerSecond: number | null
+  transferred: number | null
+  total: number | null
+  error: string | null
+  checkedAt: number | null
+}
+
 export interface GlastraApi {
+  updates: {
+    getState(): Promise<IpcResult<AppUpdateState>>
+    check(): Promise<IpcResult<AppUpdateState>>
+    install(): Promise<IpcResult<AppUpdateState>>
+    onStateChange(listener: (state: AppUpdateState) => void): () => void
+  }
   clipboard: {
     writeText(text: string): Promise<void>
   }
@@ -822,6 +863,7 @@ export interface GlastraApi {
     chooseCover(id: string): Promise<IpcResult<string | null>>
     removeCover(id: string): Promise<IpcResult<null>>
     setActive(id: string | null): Promise<IpcResult<InstanceState>>
+    ensureQuick(versionId: string): Promise<IpcResult<QuickInstanceResult>>
     openDirectory(id: string): Promise<IpcResult<null>>
     content(id: string): Promise<IpcResult<InstanceContent>>
     saves(id: string): Promise<IpcResult<SaveState>>
