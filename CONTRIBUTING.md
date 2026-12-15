@@ -34,6 +34,8 @@ powershell -NoProfile -ExecutionPolicy Bypass -File scripts/install-local.ps1
 
 `npm run test:e2e:launch` 会真实下载并启动 Minecraft，耗时且需要网络；只在需要验证启动链路时运行。
 
+Microsoft 登录使用内置的 Glastra 公共客户端 ID，无需本地配置即可测试账户弹窗与设备代码流程。开发或分叉需要自己的 Azure 应用时，设置环境变量 `GLASTRA_MS_CLIENT_ID` 即可覆盖（优先级：环境变量 > 旧版 `microsoftClientId` 设置 > 内置默认值），详见 [docs/MICROSOFT-LOGIN.md](docs/MICROSOFT-LOGIN.md)。
+
 ## 代码地图
 
 | 位置 | 内容 |

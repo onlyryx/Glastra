@@ -274,7 +274,7 @@ No authentication bypass will be implemented.
 - [x] Pixel-verify the 40px sidebar avatar against the raw 64×64 skin crop (exact match)
 - [x] Verify the 28px avatar in the account dialog and add a subtle ring / rounded corners
 
-## 0.30.0 — Skin refresh, final UI polish & open source (current)
+## 0.30.0 — Skin refresh, final UI polish & open source (done)
 
 - [x] Refresh Microsoft skin from the account dialog using the stored refresh token (no new device-code login)
 - [x] Localised refreshed / unchanged / session-expired feedback and immediate avatar refresh
@@ -288,6 +288,16 @@ No authentication bypass will be implemented.
 - [x] GitHub: issue/PR templates, Windows CI (typecheck + unit tests + build)
 - [x] Repo cleanup: temporary logs and personal verification scripts removed; 4 maintainer checks kept under `scripts/verify/`
 - [ ] Auto-update channel + code signing (next; requires a published GitHub repository and signing certificate)
+
+## 0.31.0 — Zero-config Microsoft sign-in (current)
+
+- [x] Bundle Glastra's public Azure client ID as the default (`DEFAULT_MICROSOFT_CLIENT_ID`)
+- [x] Remove the Client ID card from Settings and the configure-first prompt from the account dialog
+- [x] Account dialog always offers device-code sign-in with a short privacy hint
+- [x] Keep overrides working: `GLASTRA_MS_CLIENT_ID` env > legacy `microsoftClientId` setting > bundled default
+- [x] Unit tests for default / env / legacy priority (127 total); docs split into user and fork sections
+- [x] Published to https://github.com/onlyryx/Glastra with Apache-2.0 and a green Windows CI run
+- [ ] Auto-update channel + code signing (next; waiting on the first GitHub Release and a signing certificate)
 
 ## 0.9 — Modpacks & migration
 

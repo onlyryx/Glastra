@@ -340,8 +340,6 @@ export function registerIpc({
     return microsoft.refreshSkin(parsed.data.profileId)
   })
 
-  handle(IPC.accountsMicrosoftConfigured, (): boolean => microsoft.isConfigured())
-
   handle(IPC.accountsStartMicrosoft, async () => microsoft.startDeviceCode())
 
   handle(IPC.accountsPollMicrosoft, async (args) => {

@@ -8,6 +8,7 @@ import type {
   MicrosoftProfile
 } from '@shared/models'
 import { AppError } from '../errors'
+import { DEFAULT_MICROSOFT_CLIENT_ID } from '@shared/constants'
 import type { AccountService } from './accounts'
 import type { SettingsService } from './settings'
 
@@ -127,7 +128,7 @@ export class MicrosoftAuthService {
   ) {}
 
   isConfigured(): boolean {
-    return this.clientId() !== null
+    return this.clientId().length > 0
   }
 
   async startDeviceCode(): Promise<MicrosoftDeviceCode> {
@@ -432,22 +433,20 @@ export class MicrosoftAuthService {
     }
   }
 
-  private clientId(): string | null {
+  private clientId(): string {
+    const fromEnvironment = process.env.GLASTRA_MS_CLIENT_ID?.trim()
+    if (fromEnvironment) return fromEnvironment
+
+    // Legacy / self-hosted override: kept for existing profiles and forks that
+    // stored their own Azure public client ID before Glastra shipped one.
     const configured = this.settings.get().microsoftClientId?.trim()
-    const fallback = process.env.GLASTRA_MS_CLIENT_ID?.trim()
-    const clientId = configured && configured.length > 0 ? configured : fallback
-    return clientId && clientId.length > 0 ? clientId : null
+    if (configured) return configured
+
+    return DEFAULT_MICROSOFT_CLIENT_ID
   }
 
   private requireClientId(): string {
-    const clientId = this.clientId()
-    if (!clientId) {
-      throw new AppError(
-        'AUTH_NOT_CONFIGURED',
-        'Configure a Microsoft Azure application Client ID in Settings first.'
-      )
-    }
-    return clientId
+    return this.clientId()
   }
 
   private formRequest(url: string, values: Record<string, string>): Promise<Response> {

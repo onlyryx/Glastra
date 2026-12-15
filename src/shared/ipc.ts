@@ -12,7 +12,6 @@ export const IPC = {
   accountsSaveOffline: 'accounts:save-offline',
   accountsSetActive: 'accounts:set-active',
   accountsRefreshSkin: 'accounts:refresh-skin',
-  accountsMicrosoftConfigured: 'accounts:microsoft-configured',
   accountsStartMicrosoft: 'accounts:start-microsoft',
   accountsPollMicrosoft: 'accounts:poll-microsoft',
   instancesGet: 'instances:get',

@@ -10,7 +10,6 @@ import {
   HardDrive,
   Image as ImageIcon,
   ImagePlus,
-  KeyRound,
   Languages,
   Monitor,
   Moon,
@@ -174,7 +173,6 @@ export function SettingsPage(): React.JSX.Element {
   const useOfficialGameDirectory = useAppStore((state) => state.useOfficialGameDirectory)
   const resetGameDirectory = useAppStore((state) => state.resetGameDirectory)
   const openDirectory = useAppStore((state) => state.openDirectory)
-  const [clientId, setClientId] = useState(settings?.microsoftClientId ?? '')
   const [resolutionMode, setResolutionMode] = useState('default')
   const [widthInput, setWidthInput] = useState('1280')
   const [heightInput, setHeightInput] = useState('800')
@@ -183,10 +181,6 @@ export function SettingsPage(): React.JSX.Element {
   useEffect(() => {
     setProxyInput(settings?.curseForgeProxyUrl ?? '')
   }, [settings?.curseForgeProxyUrl])
-
-  useEffect(() => {
-    setClientId(settings?.microsoftClientId ?? '')
-  }, [settings?.microsoftClientId])
 
   useEffect(() => {
     if (!settings) return
@@ -762,40 +756,6 @@ export function SettingsPage(): React.JSX.Element {
           </div>
         )}
 
-      </SettingsCard>
-
-      <SettingsCard
-        icon={KeyRound}
-        title={t('settings.microsoft.title')}
-        className="mt-5"
-        actions={
-          <Button
-            variant="subtle"
-            size="sm"
-            className="h-7 px-2 text-[10px]"
-            disabled={clientId.trim() === (settings.microsoftClientId ?? '')}
-            onClick={() => void updateSettings({ microsoftClientId: clientId.trim() || null })}
-          >
-            {t('account.save')}
-          </Button>
-        }
-      >
-        <p className="text-[10.5px] leading-relaxed text-ink-400">{t('settings.microsoft.hint')}</p>
-        <input
-          value={clientId}
-          onChange={(event) => setClientId(event.target.value)}
-          onKeyDown={(event) => {
-            if (event.key === 'Enter') {
-              void updateSettings({ microsoftClientId: clientId.trim() || null })
-            }
-          }}
-          maxLength={128}
-          autoComplete="off"
-          spellCheck={false}
-          aria-label={t('settings.microsoft.clientId')}
-          placeholder={t('settings.microsoft.clientId')}
-          className="mt-2 h-9 w-full rounded-xl border border-white/85 bg-white/65 px-3 font-mono text-[11px] text-ink-900 outline-none transition-all placeholder:text-ink-300 focus:border-blossom-300/80 focus:bg-white/90 focus:ring-2 focus:ring-blossom-300/30"
-        />
       </SettingsCard>
 
       <SettingsCard

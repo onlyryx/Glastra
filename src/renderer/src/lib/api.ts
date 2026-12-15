@@ -100,8 +100,6 @@ export const api = {
       unwrap(window.glastra.accounts.setActive(profileId)),
     refreshSkin: (profileId: string): Promise<RefreshSkinResult> =>
       unwrap(window.glastra.accounts.refreshSkin(profileId)),
-    microsoftConfigured: (): Promise<boolean> =>
-      unwrap(window.glastra.accounts.microsoftConfigured()),
     startMicrosoft: (): Promise<MicrosoftDeviceCode> =>
       unwrap(window.glastra.accounts.startMicrosoft()),
     pollMicrosoft: (deviceCode: string): Promise<MicrosoftLoginResult> =>

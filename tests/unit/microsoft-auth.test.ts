@@ -3,6 +3,7 @@ import path from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
 import { AccountService } from '../../src/main/services/accounts'
 import { SettingsService } from '../../src/main/services/settings'
+import { DEFAULT_MICROSOFT_CLIENT_ID } from '../../src/shared/constants'
 import {
   MicrosoftAuthService,
   normalizeSkinUrl,
@@ -44,6 +45,56 @@ function json(value: unknown, status = 200): Response {
 }
 
 describe('MicrosoftAuthService', () => {
+  it('uses the bundled public client ID by default and honours env / legacy overrides', async () => {
+    const root = await mkdtemp(path.join(process.cwd(), 'artifacts', 'unit-msclient-'))
+    temporaryDirectories.push(root)
+    const settings = new SettingsService(path.join(root, 'settings.json'), 'en-US')
+    const accounts = new AccountService(path.join(root, 'accounts.json'))
+    const store: MicrosoftTokenStore = {
+      get: async () => null,
+      set: async () => undefined,
+      remove: async () => undefined
+    }
+
+    const previous = process.env.GLASTRA_MS_CLIENT_ID
+    delete process.env.GLASTRA_MS_CLIENT_ID
+    const sentClientIds: string[] = []
+    const fetchImpl = (async (input: string | URL | Request, init?: RequestInit) => {
+      const url = String(input)
+      if (url.includes('/devicecode')) {
+        const body = new URLSearchParams(String(init?.body ?? ''))
+        sentClientIds.push(body.get('client_id') ?? '')
+        return json({
+          device_code: `device-${sentClientIds.length}`,
+          user_code: 'ABCD-EFGH',
+          verification_uri: 'https://microsoft.com/devicelogin',
+          expires_in: 900,
+          interval: 5
+        })
+      }
+      return json({}, 404)
+    }) as typeof fetch
+
+    const service = new MicrosoftAuthService(settings, accounts, store, fetchImpl)
+    try {
+      expect(service.isConfigured()).toBe(true)
+      await service.startDeviceCode()
+      expect(sentClientIds.at(-1)).toBe(DEFAULT_MICROSOFT_CLIENT_ID)
+
+      process.env.GLASTRA_MS_CLIENT_ID = '11111111-2222-3333-4444-555555555555'
+      await service.startDeviceCode()
+      expect(sentClientIds.at(-1)).toBe('11111111-2222-3333-4444-555555555555')
+
+      delete process.env.GLASTRA_MS_CLIENT_ID
+      settings.update({ microsoftClientId: '00000000-0000-0000-0000-000000000000' })
+      await service.startDeviceCode()
+      expect(sentClientIds.at(-1)).toBe('00000000-0000-0000-0000-000000000000')
+    } finally {
+      if (previous === undefined) delete process.env.GLASTRA_MS_CLIENT_ID
+      else process.env.GLASTRA_MS_CLIENT_ID = previous
+    }
+  })
+
   it('completes device-code → Xbox → Minecraft login and stores a Microsoft profile', async () => {
     const root = await mkdtemp(path.join(process.cwd(), 'artifacts', 'unit-msauth-'))
     temporaryDirectories.push(root)

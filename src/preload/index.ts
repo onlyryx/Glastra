@@ -93,8 +93,6 @@ const api: GlastraApi = {
       ipcRenderer.invoke(IPC.accountsSetActive, { profileId }),
     refreshSkin: (profileId: string): Promise<IpcResult<RefreshSkinResult>> =>
       ipcRenderer.invoke(IPC.accountsRefreshSkin, { profileId }),
-    microsoftConfigured: (): Promise<IpcResult<boolean>> =>
-      ipcRenderer.invoke(IPC.accountsMicrosoftConfigured),
     startMicrosoft: (): Promise<IpcResult<MicrosoftDeviceCode>> =>
       ipcRenderer.invoke(IPC.accountsStartMicrosoft),
     pollMicrosoft: (deviceCode: string): Promise<IpcResult<MicrosoftLoginResult>> =>

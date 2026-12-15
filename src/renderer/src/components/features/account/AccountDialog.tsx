@@ -15,7 +15,6 @@ export function AccountDialog(): React.JSX.Element {
   const { t } = useI18n()
   const open = useAppStore((state) => state.accountDialogOpen)
   const setOpen = useAppStore((state) => state.setAccountDialogOpen)
-  const navigate = useAppStore((state) => state.navigate)
   const accounts = useAppStore((state) => state.accounts)
   const saveOfflineProfile = useAppStore((state) => state.saveOfflineProfile)
   const setActiveProfile = useAppStore((state) => state.setActiveProfile)
@@ -29,7 +28,6 @@ export function AccountDialog(): React.JSX.Element {
   const [name, setName] = useState(activeOffline?.name ?? '')
   const [error, setError] = useState<string | null>(null)
   const [saving, setSaving] = useState(false)
-  const [configured, setConfigured] = useState<boolean | null>(null)
   const [device, setDevice] = useState<MicrosoftDeviceCode | null>(null)
   const [loginState, setLoginState] = useState<LoginState>('idle')
   const [loginError, setLoginError] = useState<string | null>(null)
@@ -53,12 +51,7 @@ export function AccountDialog(): React.JSX.Element {
     setDevice(null)
     setLoginState('idle')
     setLoginError(null)
-    setConfigured(null)
     setRefreshingSkinId(null)
-    void api.accounts
-      .microsoftConfigured()
-      .then(setConfigured)
-      .catch(() => setConfigured(false))
     // Active profile changes deliberately reset the offline form only.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open, activeProfile?.id])
@@ -294,27 +287,12 @@ export function AccountDialog(): React.JSX.Element {
         <div className="flex items-center gap-2.5">
           <KeyRound size={15} className="text-ink-400" />
           <p className="flex-1 text-[12px] font-medium text-ink-600">{t('account.microsoft')}</p>
-          {configured === true && <Badge variant="moss">{t('launch.ready')}</Badge>}
         </div>
+        <p className="mt-1.5 text-[10.5px] leading-relaxed text-ink-400">
+          {t('account.microsoftHint')}
+        </p>
 
-        {configured === false ? (
-          <div className="mt-2.5">
-            <p className="text-[10.5px] leading-relaxed text-ink-400">
-              {t('account.microsoftConfiguredHint')}
-            </p>
-            <Button
-              variant="subtle"
-              size="sm"
-              className="mt-2"
-              onClick={() => {
-                setOpen(false)
-                navigate('settings')
-              }}
-            >
-              {t('account.goSettings')}
-            </Button>
-          </div>
-        ) : loginState === 'waiting' && device ? (
+        {loginState === 'waiting' && device ? (
           <div className="mt-3">
             <p className="text-[10.5px] text-ink-400">{t('account.microsoftWaiting')}</p>
             <div className="mt-2 flex items-center gap-2">
@@ -354,9 +332,8 @@ export function AccountDialog(): React.JSX.Element {
             <Button
               variant="subtle"
               size="sm"
-              className="mt-2.5"
+              className="mt-3"
               loading={loginState === 'starting'}
-              disabled={configured !== true}
               leftIcon={<KeyRound size={12} />}
               onClick={() => void startMicrosoft()}
             >

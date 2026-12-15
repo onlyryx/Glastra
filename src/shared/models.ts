@@ -734,7 +734,6 @@ export interface GlastraApi {
     saveOffline(input: SaveOfflineProfileInput): Promise<IpcResult<AccountState>>
     setActive(profileId: string): Promise<IpcResult<AccountState>>
     refreshSkin(profileId: string): Promise<IpcResult<RefreshSkinResult>>
-    microsoftConfigured(): Promise<IpcResult<boolean>>
     startMicrosoft(): Promise<IpcResult<MicrosoftDeviceCode>>
     pollMicrosoft(deviceCode: string): Promise<IpcResult<MicrosoftLoginResult>>
   }

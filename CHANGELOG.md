@@ -3,6 +3,16 @@
 本项目遵循「一整版验收通过后再发版」的节奏，版本号采用 `MAJOR.MINOR.PATCH`。
 完整的历史清单见 [docs/ROADMAP.md](docs/ROADMAP.md)。
 
+## 0.31.0 — 2026-12-16
+
+**Microsoft 登录开箱即用**
+- 内置 Glastra 的公共 Azure 客户端 ID（`DEFAULT_MICROSOFT_CLIENT_ID`，非机密），普通用户无需再申请 Azure 应用或填写 Client ID。
+- 设置页移除「Microsoft 登录」配置卡片；同步移除旧的 `accounts:microsoft-configured` IPC 与“前往设置”分支。
+- 账户弹窗的 Microsoft 登录卡片始终可用，并新增一行设备代码登录说明（不会接触密码）。
+- 客户端 ID 解析优先级：`GLASTRA_MS_CLIENT_ID` 环境变量 > 旧版 `microsoftClientId` 设置 > 内置默认值；已有自定义配置继续兼容。
+- 新增单元测试覆盖默认客户端 ID、环境变量覆盖与旧设置覆盖（共 127 个单元测试）。
+- [docs/MICROSOFT-LOGIN.md](docs/MICROSOFT-LOGIN.md) 拆分为“普通用户开箱即用”与“开发者 / 分叉”两部分。
+
 ## 0.30.0 — 2026-12-16
 
 **刷新皮肤**
