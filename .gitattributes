@@ -1,0 +1,9 @@
+# Normalise text files; keep binary assets untouched.
+* text=auto
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.ico binary
+*.icns binary
+*.woff binary
+*.woff2 binary

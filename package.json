@@ -1,0 +1,66 @@
+{
+  "name": "glastra",
+  "version": "0.30.0",
+  "private": true,
+  "description": "Glastra — 生长于樱花林的 Minecraft 启动器 / a modern, professional Minecraft launcher built around a cherry-blossom visual language.",
+  "author": "Glastra contributors",
+  "license": "Apache-2.0",
+  "main": "./out/main/index.js",
+  "scripts": {
+    "dev": "electron-vite dev",
+    "start": "electron-vite preview",
+    "build": "npm run typecheck && electron-vite build",
+    "typecheck": "tsc --noEmit -p tsconfig.node.json && tsc --noEmit -p tsconfig.web.json",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "test:integration": "vitest run --config vitest.integration.config.mts",
+    "test:e2e": "npm run build && playwright test tests/e2e/app.spec.ts tests/e2e/directory.spec.ts tests/e2e/instances.spec.ts tests/e2e/servers.spec.ts",
+    "test:e2e:launch": "npm run build && playwright test tests/e2e/launch.spec.ts",
+    "package:dir": "npm run build && electron-builder --dir",
+    "package:win": "npm run build && electron-builder --win"
+  },
+  "dependencies": {
+    "@fontsource/silkscreen": "5.3.0",
+    "adm-zip": "0.6.1",
+    "lucide-react": "1.65.0",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "zod": "4.6.7",
+    "zustand": "5.0.16"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.64.1",
+    "@tailwindcss/vite": "4.3.3",
+    "@types/adm-zip": "0.6.0",
+    "@types/node": "26.6.6",
+    "@types/react": "19.3.0",
+    "@types/react-dom": "19.3.0",
+    "@vitejs/plugin-react": "6.1.2",
+    "electron": "45.1.0",
+    "electron-builder": "26.18.0",
+    "electron-vite": "6.0.0",
+    "tailwindcss": "4.3.3",
+    "typescript": "7.0.2",
+    "vite": "8.3.5",
+    "vitest": "5.0.5"
+  },
+  "keywords": [
+    "minecraft",
+    "launcher",
+    "electron",
+    "react",
+    "typescript",
+    "glastra"
+  ],
+  "engines": {
+    "node": ">=22.12.0"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/onlyryx/Glastra.git"
+  },
+  "homepage": "https://github.com/onlyryx/Glastra#readme",
+  "bugs": {
+    "url": "https://github.com/onlyryx/Glastra/issues"
+  }
+}

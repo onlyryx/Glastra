@@ -1,0 +1,22 @@
+# dependencies & build output
+node_modules/
+out/
+dist/
+release/
+test-results/
+playwright-report/
+coverage/
+*.tsbuildinfo
+
+# local test profiles, screenshots & scratch data
+artifacts/
+*.log
+
+# environment & editor
+.env
+.env.*
+!.env.example
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db

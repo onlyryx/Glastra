@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: 安全漏洞（私密报告）
+    url: https://github.com/onlyryx/Glastra/security/advisories/new
+    about: 请勿在公开 Issue 中粘贴令牌、账户信息或漏洞细节。
+  - name: 项目仓库与 Releases
+    url: https://github.com/onlyryx/Glastra/releases
+    about: 查看版本更新日志并下载最新安装包。

@@ -1,0 +1,43 @@
+name: Feature request / 功能建议
+description: 提出新功能或体验改进
+labels: ['enhancement']
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: 想解决什么问题？
+      description: 描述当前体验中的不便，而不是只给出实现方案。
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: 期望的体验 / 方案
+      description: 你希望 Glastra 怎么做？可以附参考的启动器或交互草图。
+    validations:
+      required: true
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: 考虑过的替代方案
+  - type: dropdown
+    id: area
+    attributes:
+      label: 相关区域
+      options:
+        - 首页 / 视觉与主题
+        - 版本与下载
+        - 实例与整合包
+        - 发现（Modrinth / CurseForge）
+        - 服务器
+        - 账户 / Microsoft 登录
+        - 设置 / Java / 路径
+        - 开发体验 / 文档 / 开源
+        - 其它
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: 确认
+      options:
+        - label: 我已搜索过现有 Issue 与 ROADMAP，未找到重复项
+          required: true
