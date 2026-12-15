@@ -93,3 +93,5 @@ Glastra 自 **v0.33.0** 起内置自动更新（[`electron-updater`](https://www
 1. `npm test`：`tests/unit/app-update.test.ts` 覆盖状态机、单次提示、游戏运行保护与自动检查定时。
 2. 发布 vN 后安装该版本，再发布 vN+1，运行 `node scripts/verify/verify-update-e2e.mjs` 验证真实「检查 → 下载 → 重启安装 → 版本变化」。
 3. 只验证 UI（开发模式）时，设置页会显示自动更新不可用状态；安装版才会出现完整控件。
+
+**v0.33.0 → v0.33.1 实测记录**：在已安装的 v0.33.0 上启动后自动检查到 v0.33.1，后台下载完成并显示“新版本 v0.33.1 已就绪”与侧栏“重启安装”提示；点击“重启并安装”后主进程记录 `Install on explicit quitAndInstall`，以 `--updated /S --force-run` 启动安装器，安装后的 `package.json` 版本为 0.33.1，随后应用自动重新打开（日志 `Glastra started … version: 0.33.1`），并再次检查确认已是最新。单元测试覆盖了显式安装调用与游戏运行保护。

@@ -84,6 +84,7 @@ delete env.GLASTRA_DISABLE_AUTO_UPDATE
 const app = await electron.launch({ executablePath: installedExe, args: ['--no-sandbox', '--disable-gpu', '--lang=zh-CN'], cwd, env })
 let page
 let installStartedAt = null
+let installClicked = false
 try {
   page = await app.firstWindow()
   await page.waitForLoadState('domcontentloaded')
@@ -130,12 +131,20 @@ try {
   await installButton.waitFor({ timeout: 5000 })
   installStartedAt = new Date()
   await installButton.click()
+  installClicked = true
   console.log('clicked Restart & install')
+  // Let the updater's explicit quitAndInstall(true, true) stop the app; do NOT
+  // call app.close() here, otherwise the generic auto-install-on-quit path
+  // races with the "Restart & install" action. (Playwright's Electron `close`
+  // event can lag behind the detached NSIS installer, so wait on the installed
+  // package version below instead of on `app.once('close')`.)
 } finally {
-  try {
-    await app.close()
-  } catch {
-    // The updater quits the app itself; closing the Playwright handle may fail.
+  if (!installClicked) {
+    try {
+      await app.close()
+    } catch {
+      // ignore
+    }
   }
 }
 

@@ -66,3 +66,9 @@ It launches the installed app in a dedicated profile, waits for the automatic
 check → download → "Restart & install", verifies the installed `app.asar`
 version changed, then opens the updated app to confirm the UI. It never touches
 the user's real profile and closes only Glastra processes it started.
+
+Close other Glastra windows first so the NSIS update installer is not blocked by
+the running-app check. After the silent update the relaunched app may use the
+default profile (environment variables are not inherited through the installer);
+that is why the script closes only processes it started and performs its UI
+check in a fresh throwaway profile.

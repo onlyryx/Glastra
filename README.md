@@ -213,6 +213,9 @@ Glastra/
 - 实例内容验证：读取 `fabric.mod.json`、资源包 `pack.mcmeta`，模组启用/禁用/删除与目录打开通过
 - Modrinth 验证：真实搜索 Fabric API/Fresh Animations；模组与资源包安装成功；依赖解析、SHA-1 校验、重复检测通过单元测试
 - 启动目标与模组版本回归（v0.32.0）：在真实界面由 Playwright 验证——版本页选择 26.3 后首页显示并可切换版本 / 实例，点击选择器不再跳转实例页，下拉完整可见且滚动菜单内部不会关闭；Sodium 仅实际安装的版本标记「已安装」，切换版本原位替换旧文件；安装依赖已存在的 Sodium Extra 只弹出一次「已安装 1 个文件」，不再同时提示“已跳过”；纯版本模式下发现页仍回退到首个实例可用。
+- 快速实例隔离（v0.33.0）：真实启动 Minecraft 26.3，运行进程 `--gameDir` 指向 `instances/<id>`，`logs/latest.log` 与 `options.txt` 均写入该实例目录；启动对话框提示会创建独立实例。
+- 代码签名管线（v0.33.0）：临时自签名证书完成构建 → `Get-AuthenticodeSignature` 返回签名者 `CN=Glastra Local Signing Test` → `app-update.yml` 写入 `publisherName` → `latest.yml` / `.blockmap` 校验通过（仅本地验证，自签名证书不发布）。
+- 自动更新端到端（v0.33.0 → v0.33.1）：已安装 v0.33.0 启动后自动检查、后台下载并显示“新版本 v0.33.1 已就绪”与侧栏提示；点击「重启并安装」后执行 `--updated /S --force-run`，安装包版本变为 v0.33.1，应用自动重新打开（主日志 `Glastra started … version: 0.33.1`）并确认已是最新。
 - 资源包/光影选择：`options.txt` 与 Iris 配置写入通过单元测试
 - Microsoft 认证：设备代码、Xbox Live、Minecraft 认证与启动参数通过 mock 测试；内置公共客户端 ID 默认值与环境变量 / 旧设置覆盖优先级有单元测试（`GLASTRA_MS_CLIENT_ID` > `microsoftClientId` > 内置默认值）；已使用真实 Microsoft 账户完成设备代码登录，并在侧栏 / 账户弹窗渲染真实皮肤头像。
 - 刷新皮肤：单元测试覆盖刷新成功、皮肤无变化、离线账户与缺失会话；账户弹窗中刷新按钮的加载态、本地化过期提示与复位通过 Playwright 验证，并在真实 Microsoft 账户上完成一次真实刷新（提示「皮肤已是最新」）。
