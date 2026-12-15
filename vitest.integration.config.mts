@@ -11,6 +11,7 @@ export default defineConfig({
   test: {
     environment: 'node',
     include: ['tests/integration/**/*.test.ts'],
+    setupFiles: ['tests/setup/ensure-artifacts.ts'],
     testTimeout: 30 * 60 * 1000,
     hookTimeout: 60 * 1000,
     clearMocks: true,
