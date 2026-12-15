@@ -313,7 +313,7 @@ No authentication bypass will be implemented.
 - [x] Published v0.32.0 on GitHub Releases: https://github.com/onlyryx/Glastra/releases/tag/v0.32.0
 - [x] Auto-update channel + signing pipeline delivered in 0.33.0
 
-## 0.33.0 — Auto-update, code-signing pipeline & isolated quick instances (current)
+## 0.33.0 — Auto-update, code-signing pipeline & isolated quick instances (done)
 
 - [x] `electron-updater` + GitHub Releases stable channel: startup auto-check, background download, install on quit
 - [x] Settings → Application updates card (check / progress / restart & install / release link); sidebar downloading & ready chip
@@ -327,6 +327,14 @@ No authentication bypass will be implemented.
 - [x] 138 unit tests, 4 E2E; new Playwright checks for quick instances, update E2E and signing pipeline
 - [ ] Obtain a trusted Windows code-signing certificate (OV/EV or Azure Trusted Signing) to sign public releases
 - [ ] GitHub Actions release workflow with signing secrets (local release procedure documented for now)
+
+## 0.33.1 — Auto-update validation release (current)
+
+- [x] Show live download speed in Settings → Application updates
+- [x] First release delivered through Glastra's own auto-update channel (v0.33.0 → v0.33.1)
+- [x] End-to-end verification: launch check → background download → ready chip/toast → restart & install → updated app version
+- [x] 138 unit tests, 4 E2E; verify-update-e2e.mjs / verify-quick-instance.mjs / verify-signing-pipeline.ps1 documented
+- [ ] Trusted Windows code-signing certificate for public releases
 
 ## 0.9 — Modpacks & migration
 

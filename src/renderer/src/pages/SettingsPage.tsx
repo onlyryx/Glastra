@@ -272,12 +272,16 @@ export function SettingsPage(): React.JSX.Element {
     updateDetail = t('settings.update.availableDetail')
   } else if (updateStatus === 'downloading') {
     updateTitle = t('settings.update.downloadingTitle', { version: updateVersion ?? '' })
+    const speedText = appUpdate?.bytesPerSecond
+      ? ` · ${formatBytes(appUpdate.bytesPerSecond)}/s`
+      : ''
     updateDetail =
       (appUpdate?.total ?? 0) > 0
         ? t('settings.update.downloadingDetail', {
             percent: Math.round(updatePercent),
             transferred: formatBytes(appUpdate?.transferred ?? 0),
-            total: formatBytes(appUpdate?.total ?? 0)
+            total: formatBytes(appUpdate?.total ?? 0),
+            speed: speedText
           })
         : t('settings.update.availableDetail')
   } else if (updateStatus === 'downloaded') {

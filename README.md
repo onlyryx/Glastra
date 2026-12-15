@@ -5,7 +5,7 @@
 A modern, professional Minecraft launcher built around a cherry-blossom visual language.
 
 [![License: Apache 2.0](https://img.shields.io/badge/License-Apache_2.0-f4b6c9.svg)](LICENSE)
-[![Version](https://img.shields.io/badge/version-0.33.0-bf527a.svg)](https://github.com/onlyryx/Glastra/releases)
+[![Version](https://img.shields.io/badge/version-0.33.1-bf527a.svg)](https://github.com/onlyryx/Glastra/releases)
 [![CI](https://github.com/onlyryx/Glastra/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/onlyryx/Glastra/actions/workflows/ci.yml)
 [![Electron](https://img.shields.io/badge/Electron-45-2b2226.svg)](https://www.electronjs.org/)
 [![Windows first](https://img.shields.io/badge/platform-Windows%20first-789a68.svg)](#windows-启动说明)
@@ -14,7 +14,7 @@ A modern, professional Minecraft launcher built around a cherry-blossom visual l
 
 [功能](#目前可以做什么) · [界面预览](#界面预览) · [下载与安装](#下载与安装) · [开发](#开发) · [参与贡献](CONTRIBUTING.md) · [更新日志](CHANGELOG.md)
 
-> 当前版本：`0.33.0` · Windows 优先 · [Apache License 2.0](LICENSE)
+> 当前版本：`0.33.1` · Windows 优先 · [Apache License 2.0](LICENSE)
 >
 > 状态：支持离线 / Microsoft 账户与 **皮肤刷新**，原版与 **Fabric / NeoForge / Forge** 实例，**Modrinth** 与 **CurseForge** 内容及整合包，服务器快速加入，实例封面与自定义背景；已完成开源准备（CI、贡献指南、行为准则、安全策略与 Issue / PR 模板）。
 
