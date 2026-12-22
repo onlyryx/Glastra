@@ -220,6 +220,7 @@ Glastra/
 - 快速实例隔离（v0.33.0）：真实启动 Minecraft 26.3，运行进程 `--gameDir` 指向 `instances/<id>`，`logs/latest.log` 与 `options.txt` 均写入该实例目录；启动对话框提示会创建独立实例。
 - 代码签名管线（v0.33.0）：临时自签名证书完成构建 → `Get-AuthenticodeSignature` 返回签名者 `CN=Glastra Local Signing Test` → `app-update.yml` 写入 `publisherName` → `latest.yml` / `.blockmap` 校验通过（仅本地验证，自签名证书不发布）。
 - 自动更新端到端（v0.33.0 → v0.33.1）：已安装 v0.33.0 启动后自动检查、后台下载并显示“新版本 v0.33.1 已就绪”与侧栏提示；点击「重启并安装」后执行 `--updated /S --force-run`，安装包版本变为 v0.33.1，应用自动重新打开（主日志 `Glastra started … version: 0.33.1`）并确认已是最新。
+- 自动更新端到端（v0.33.1 → v0.34.0）：已安装 v0.33.1 自动检查并差量更新，界面显示「新版本 v0.34.0 已就绪」；点击「重启并安装」后主日志记录 `quitAndInstall` → `Executing: …Glastra-0.34.0-setup-x64.exe --updated,/S,--force-run`，注册表与安装目录 `app.asar` 升到 0.34.0，应用于 15:42:18 自动重新打开。随后以独立测试档案启动已安装的 0.34.0，确认界面显示 `v0.34.0` 且实例页出现「导入整合包」「迁移内容」。`verify-update-e2e.mjs` 的版本轮询曾因 `@electron/asar` 按路径缓存旧 header 而超时（安装本身已完成）；脚本已调用 `uncache` 修复，但不将本次自动脚本记为完整通过。
 - 本地整合包导入（v0.34.0）：Playwright 通过真实隐藏文件输入向界面投递 `.mrpack`，预览弹窗显示名称 / 版本 / 游戏版本 / 加载器 / 文件数；点击「创建实例并安装」后真实从 HTTPS 下载文件、写入 `mods/` 与 `overrides/` 配置、生成 `source: local` 的来源记录，内容状态接口返回本地来源且不提供在线更新。CurseForge zip 的 manifest 预览与错误归档拒绝由单元测试覆盖。
 - `.minecraft` 迁移（v0.34.0）：在真实界面用目录选择器选择测试游戏目录，预览存档 / 模组 / 资源包 / 光影包 / 游戏设置；迁移后逐项核对目标实例中的 `level.dat`、模组、资源包、光影包与 `options.txt`，同名冲突与源目录不被修改由单元测试覆盖。
 - 实例级启动设置与自动备份（v0.34.0）：创建 26.3 快速实例并在编辑弹窗设置内存 2 GB、分辨率 1600×900、Temurin 25 与自动备份；启动弹窗显示「实例覆盖」；真实启动进程命令行核对 `-Xmx2048M`、`--width 1600`、`--height 900`、`--gameDir` 指向实例目录且可执行文件为所选 Java；启动前自动生成含 `level.dat` 与区域文件的 `glastra-auto-*.zip` 备份。未变化存档不重复备份与 3 份保留策略由单元测试覆盖。

@@ -2,7 +2,7 @@ import path from 'node:path'
 import fs from 'node:fs/promises'
 import { execFileSync } from 'node:child_process'
 import { _electron as electron } from 'playwright'
-import { extractFile } from '@electron/asar'
+import { extractFile, uncache } from '@electron/asar'
 
 // Real auto-update verification against GitHub Releases.
 // Preconditions:
@@ -25,6 +25,9 @@ function assert(condition, message) {
 
 function installedVersion() {
   try {
+    // @electron/asar caches the archive header by path. Without clearing it the
+    // post-update poll keeps reading the pre-update 0.33.1 header forever.
+    uncache(installedAsar)
     return JSON.parse(extractFile(installedAsar, 'package.json').toString('utf8')).version
   } catch {
     return null
