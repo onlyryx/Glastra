@@ -1,4 +1,4 @@
-import { contextBridge, ipcRenderer, type IpcRendererEvent } from 'electron'
+import { contextBridge, ipcRenderer, webUtils, type IpcRendererEvent } from 'electron'
 import { IPC } from '@shared/ipc'
 import type {
   AccountState,
@@ -31,6 +31,11 @@ import type {
   FabricLoaderVersion,
   JavaScanResult,
   LaunchResult,
+  LocalModpackInstallResult,
+  LocalModpackPreview,
+  MigrationApplyInput,
+  MigrationResult,
+  MigrationSourceSummary,
   MicrosoftDeviceCode,
   MicrosoftLoginResult,
   ModrinthInstallInput,
@@ -59,6 +64,29 @@ import type {
 } from '@shared/models'
 
 const api: GlastraApi = {
+  files: {
+    pathForFile: (file: unknown): string => {
+      try {
+        return webUtils.getPathForFile(file as File)
+      } catch {
+        return ''
+      }
+    }
+  },
+  localModpack: {
+    inspect: (filePath: string): Promise<IpcResult<LocalModpackPreview>> =>
+      ipcRenderer.invoke(IPC.localModpackInspect, { path: filePath }),
+    install: (input: { path: string; name?: string }): Promise<IpcResult<LocalModpackInstallResult>> =>
+      ipcRenderer.invoke(IPC.localModpackInstall, input)
+  },
+  migration: {
+    chooseSource: (): Promise<IpcResult<string | null>> =>
+      ipcRenderer.invoke(IPC.migrationChooseSource),
+    inspect: (sourcePath: string): Promise<IpcResult<MigrationSourceSummary>> =>
+      ipcRenderer.invoke(IPC.migrationInspect, { path: sourcePath }),
+    apply: (input: MigrationApplyInput): Promise<IpcResult<MigrationResult>> =>
+      ipcRenderer.invoke(IPC.migrationApply, input)
+  },
   updates: {
     getState: (): Promise<IpcResult<AppUpdateState>> => ipcRenderer.invoke(IPC.appUpdateGetState),
     check: (): Promise<IpcResult<AppUpdateState>> => ipcRenderer.invoke(IPC.appUpdateCheck),

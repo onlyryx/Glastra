@@ -1,20 +1,25 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import {
   Boxes,
   ChevronDown,
   Copy,
   Download,
+  FileArchive,
+  FolderInput,
   FolderOpen,
   ImagePlus,
   Package,
+  MemoryStick,
+  MonitorCog,
   Pencil,
   Play,
   Plus,
+  ShieldCheck,
   Trash2,
   Upload,
   X
 } from 'lucide-react'
-import type { GameInstance, InstanceUsage, ModLoader } from '@shared/models'
+import type { GameInstance, InstanceLaunchOptions, InstanceUsage, ModLoader } from '@shared/models'
 import { useI18n } from '../i18n/I18nProvider'
 import { api } from '../lib/api'
 import { useAppStore } from '../store/useAppStore'
@@ -25,8 +30,13 @@ import { Modal } from '../components/ui/Modal'
 import { SaplingPlot } from '../components/art/Scenes'
 import { InstanceContentDialog } from '../components/features/instances/InstanceContentDialog'
 import { InstanceStorageDialog } from '../components/features/instances/InstanceStorageDialog'
+import { InstanceMigrationDialog } from '../components/features/instances/InstanceMigrationDialog'
+import { Switch } from '../components/ui/Switch'
 import { formatBytes, formatDate } from '../lib/format'
 import { cn } from '../lib/cn'
+
+const INSTANCE_MEMORY_OPTIONS = [1024, 2048, 4096, 6144, 8192, 12288, 16384]
+const INSTANCE_RESOLUTION_OPTIONS = ['1280x800', '1600x900', '1920x1080', '2560x1440']
 
 export function LibraryPage(): React.JSX.Element {
   const { t, language } = useI18n()
@@ -51,8 +61,12 @@ export function LibraryPage(): React.JSX.Element {
   const openInstanceDirectory = useAppStore((state) => state.openInstanceDirectory)
   const launchInstance = useAppStore((state) => state.launchInstance)
   const pushToast = useAppStore((state) => state.pushToast)
+  const java = useAppStore((state) => state.java)
+  const openLocalImport = useAppStore((state) => state.openLocalImport)
 
+  const modpackInputRef = useRef<HTMLInputElement>(null)
   const [createOpen, setCreateOpen] = useState(false)
+  const [migrationOpen, setMigrationOpen] = useState(false)
   const [renameTarget, setRenameTarget] = useState<GameInstance | null>(null)
   const [renameName, setRenameName] = useState('')
   const [renameError, setRenameError] = useState<string | null>(null)
@@ -60,6 +74,10 @@ export function LibraryPage(): React.JSX.Element {
   const [editVersionId, setEditVersionId] = useState('')
   const [editLoader, setEditLoader] = useState<ModLoader>('vanilla')
   const [editLoaderVersion, setEditLoaderVersion] = useState('')
+  const [editMemoryMb, setEditMemoryMb] = useState('')
+  const [editResolution, setEditResolution] = useState('')
+  const [editJavaPath, setEditJavaPath] = useState('')
+  const [editAutoBackup, setEditAutoBackup] = useState(true)
   const [name, setName] = useState('')
   const [versionId, setVersionId] = useState('')
   const [loader, setLoader] = useState<ModLoader>('vanilla')
@@ -167,12 +185,25 @@ export function LibraryPage(): React.JSX.Element {
       return
     }
     setRenaming(true)
+    const launch: InstanceLaunchOptions = {}
+    const memory = Number(editMemoryMb)
+    if (editMemoryMb && Number.isFinite(memory)) launch.memoryMb = memory
+    if (editResolution) {
+      const [width, height] = editResolution.split('x').map(Number)
+      if (Number.isFinite(width) && Number.isFinite(height)) {
+        launch.windowWidth = width
+        launch.windowHeight = height
+      }
+    }
+    if (editJavaPath) launch.javaPath = editJavaPath
     const updated = await updateInstance({
       id: renameTarget.id,
       name: trimmed,
       versionId: editVersionId || renameTarget.versionId,
       loader: editLoader,
-      loaderVersion: editLoader === 'vanilla' ? null : editLoaderVersion
+      loaderVersion: editLoader === 'vanilla' ? null : editLoaderVersion,
+      launch,
+      autoBackup: editAutoBackup
     })
     setRenaming(false)
     if (!updated) {
@@ -180,6 +211,20 @@ export function LibraryPage(): React.JSX.Element {
       return
     }
     setRenameTarget(null)
+  }
+
+  const chooseLocalModpack = (): void => modpackInputRef.current?.click()
+
+  const handleLocalModpackFile = (event: React.ChangeEvent<HTMLInputElement>): void => {
+    const file = event.target.files?.[0]
+    event.target.value = ''
+    if (!file) return
+    const filePath = api.files.pathForFile(file)
+    if (!filePath) {
+      pushToast('localImport.dropFailed', 'error')
+      return
+    }
+    openLocalImport(filePath)
   }
 
   useEffect(() => {
@@ -216,6 +261,21 @@ export function LibraryPage(): React.JSX.Element {
   ])
 
   const list = instances?.instances ?? []
+  const editMemoryValues = Array.from(
+    new Set([
+      ...INSTANCE_MEMORY_OPTIONS,
+      ...(renameTarget?.launch?.memoryMb ? [renameTarget.launch.memoryMb] : [])
+    ])
+  ).sort((left, right) => left - right)
+  const editResolutionValues = Array.from(
+    new Set([
+      ...INSTANCE_RESOLUTION_OPTIONS,
+      ...(renameTarget?.launch?.windowWidth && renameTarget?.launch?.windowHeight
+        ? [`${renameTarget.launch.windowWidth}x${renameTarget.launch.windowHeight}`]
+        : [])
+    ])
+  )
+  const editJavaRuntimes = java?.runtimes ?? []
 
   useEffect(() => {
     let cancelled = false
@@ -289,6 +349,28 @@ export function LibraryPage(): React.JSX.Element {
             >
               {t('instance.import')}
             </Button>
+            <Button
+              variant="subtle"
+              leftIcon={<FileArchive size={14} />}
+              onClick={chooseLocalModpack}
+            >
+              {t('instance.importModpack')}
+            </Button>
+            <Button
+              variant="subtle"
+              leftIcon={<FolderInput size={14} />}
+              onClick={() => setMigrationOpen(true)}
+            >
+              {t('instance.migrate')}
+            </Button>
+            <input
+              ref={modpackInputRef}
+              type="file"
+              accept=".mrpack,.zip"
+              className="hidden"
+              onChange={handleLocalModpackFile}
+              aria-label={t('instance.importModpack')}
+            />
             <Button
               variant="primary"
               leftIcon={<Plus size={15} />}
@@ -470,6 +552,16 @@ export function LibraryPage(): React.JSX.Element {
                       setEditVersionId(instance.versionId)
                       setEditLoader(instance.loader)
                       setEditLoaderVersion(instance.loaderVersion ?? '')
+                      setEditMemoryMb(
+                        instance.launch?.memoryMb ? String(instance.launch.memoryMb) : ''
+                      )
+                      setEditResolution(
+                        instance.launch?.windowWidth && instance.launch?.windowHeight
+                          ? `${instance.launch.windowWidth}x${instance.launch.windowHeight}`
+                          : ''
+                      )
+                      setEditJavaPath(instance.launch?.javaPath ?? '')
+                      setEditAutoBackup(instance.autoBackup !== false)
                       setRenameError(null)
                     }}
                     aria-label={`${t('instance.rename')} ${instance.name}`}
@@ -833,6 +925,121 @@ export function LibraryPage(): React.JSX.Element {
             </div>
           )}
 
+          <div className="rounded-2xl border border-white/80 bg-white/40 px-3.5 py-3">
+            <p className="flex items-center gap-2 text-[11px] font-semibold text-ink-700">
+              <ShieldCheck size={13} className="text-blossom-700" />
+              {t('instance.launchSettings')}
+            </p>
+            <p className="mt-1 text-[10px] leading-relaxed text-ink-400">
+              {t('instance.launchSettingsHint')}
+            </p>
+
+            <div className="mt-3 grid gap-3 sm:grid-cols-2">
+              <div>
+                <label
+                  htmlFor="instance-edit-memory"
+                  className="flex items-center gap-1.5 text-[10.5px] font-medium text-ink-600"
+                >
+                  <MemoryStick size={12} className="text-ink-400" />
+                  {t('instance.memory')}
+                </label>
+                <div className="relative mt-1.5">
+                  <select
+                    id="instance-edit-memory"
+                    value={editMemoryMb}
+                    onChange={(event) => setEditMemoryMb(event.target.value)}
+                    className="h-9 w-full appearance-none rounded-xl border border-white/85 bg-white/65 px-2.5 pr-8 text-[11.5px] text-ink-900 outline-none focus:border-blossom-300/80 focus:bg-white/90 focus:ring-2 focus:ring-blossom-300/30"
+                  >
+                    <option value="">{t('instance.followGlobal')}</option>
+                    {editMemoryValues.map((mb) => (
+                      <option key={mb} value={mb}>
+                        {mb >= 1024 ? `${Math.round((mb / 1024) * 10) / 10} GB` : `${mb} MB`}
+                      </option>
+                    ))}
+                  </select>
+                  <ChevronDown
+                    size={13}
+                    className="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 text-ink-400"
+                  />
+                </div>
+              </div>
+
+              <div>
+                <label
+                  htmlFor="instance-edit-resolution"
+                  className="flex items-center gap-1.5 text-[10.5px] font-medium text-ink-600"
+                >
+                  <MonitorCog size={12} className="text-ink-400" />
+                  {t('instance.resolution')}
+                </label>
+                <div className="relative mt-1.5">
+                  <select
+                    id="instance-edit-resolution"
+                    value={editResolution}
+                    onChange={(event) => setEditResolution(event.target.value)}
+                    className="h-9 w-full appearance-none rounded-xl border border-white/85 bg-white/65 px-2.5 pr-8 text-[11.5px] text-ink-900 outline-none focus:border-blossom-300/80 focus:bg-white/90 focus:ring-2 focus:ring-blossom-300/30"
+                  >
+                    <option value="">{t('instance.followGlobal')}</option>
+                    {editResolutionValues.map((resolution) => (
+                      <option key={resolution} value={resolution}>
+                        {resolution.replace('x', ' × ')}
+                      </option>
+                    ))}
+                  </select>
+                  <ChevronDown
+                    size={13}
+                    className="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 text-ink-400"
+                  />
+                </div>
+              </div>
+            </div>
+
+            <div className="mt-3">
+              <label
+                htmlFor="instance-edit-java"
+                className="text-[10.5px] font-medium text-ink-600"
+              >
+                {t('instance.java')}
+              </label>
+              <div className="relative mt-1.5">
+                <select
+                  id="instance-edit-java"
+                  value={editJavaPath}
+                  onChange={(event) => setEditJavaPath(event.target.value)}
+                  className="h-9 w-full appearance-none rounded-xl border border-white/85 bg-white/65 px-2.5 pr-8 text-[11.5px] text-ink-900 outline-none focus:border-blossom-300/80 focus:bg-white/90 focus:ring-2 focus:ring-blossom-300/30"
+                >
+                  <option value="">{t('instance.followGlobal')}</option>
+                  {editJavaRuntimes.map((runtime) => (
+                    <option key={runtime.path} value={runtime.path}>
+                      Java {runtime.version} · {runtime.vendor}
+                    </option>
+                  ))}
+                  {editJavaPath && !editJavaRuntimes.some((runtime) => runtime.path === editJavaPath) && (
+                    <option value={editJavaPath}>{t('instance.javaUnavailable')}</option>
+                  )}
+                </select>
+                <ChevronDown
+                  size={13}
+                  className="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 text-ink-400"
+                />
+              </div>
+            </div>
+
+            <div className="mt-3 flex items-center justify-between gap-3 border-t border-ink-200/40 pt-3">
+              <div className="min-w-0">
+                <p className="text-[10.5px] font-medium text-ink-700">{t('instance.autoBackup')}</p>
+                <p className="mt-0.5 text-[10px] leading-relaxed text-ink-400">
+                  {t('instance.autoBackupHint')}
+                </p>
+              </div>
+              <Switch
+                checked={editAutoBackup}
+                onChange={setEditAutoBackup}
+                label={t('instance.autoBackup')}
+              />
+            </div>
+          </div>
+
           <p className="rounded-xl border border-white/80 bg-white/45 px-3 py-2 text-[9.5px] leading-relaxed text-ink-400">
             {t('instance.editHint')}
           </p>
@@ -868,6 +1075,17 @@ export function LibraryPage(): React.JSX.Element {
       >
         <p className="text-[12px] font-medium text-ink-700">{deleteTarget?.name}</p>
       </Modal>
+
+      <InstanceMigrationDialog
+        open={migrationOpen}
+        onClose={() => setMigrationOpen(false)}
+        onComplete={() => {
+          void api.instances
+            .usage()
+            .then((next) => setUsage(next))
+            .catch(() => undefined)
+        }}
+      />
     </div>
   )
 }

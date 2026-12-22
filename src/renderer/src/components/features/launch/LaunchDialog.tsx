@@ -6,6 +6,8 @@ import {
   ExternalLink,
   Gamepad2,
   Loader2,
+  MemoryStick,
+  MonitorCog,
   Play,
   Server,
   Square,
@@ -89,6 +91,8 @@ export function LaunchDialog(): React.JSX.Element {
   const java = useAppStore((state) => state.java)
   const javaStatus = useAppStore((state) => state.javaStatus)
   const manifest = useAppStore((state) => state.manifest)
+  const settings = useAppStore((state) => state.settings)
+  const instances = useAppStore((state) => state.instances)
   const selectedVersionId = useAppStore((state) => state.selectedVersionId)
   const launchGame = useAppStore((state) => state.launchGame)
   const stopGame = useAppStore((state) => state.stopGame)
@@ -101,7 +105,27 @@ export function LaunchDialog(): React.JSX.Element {
     (launchTarget ? null : manifest?.versions[0]) ??
     null
   const profile = accounts?.activeProfile ?? null
-  const runtime = java?.runtimes[0] ?? null
+  // Plain-version launches reuse an existing per-version quick instance. It may
+  // have its own launch overrides, so resolve it for the effective-value rows
+  // even before the launch target carries an explicit instanceId.
+  const targetInstance = launchTarget?.instanceId
+    ? (instances?.instances.find((instance) => instance.id === launchTarget.instanceId) ?? null)
+    : (instances?.instances.find(
+        (instance) =>
+          instance.quick === true &&
+          instance.versionId === versionId &&
+          instance.loader === 'vanilla' &&
+          instance.loaderVersion === null
+      ) ?? null)
+  const instanceRuntime = targetInstance?.launch?.javaPath
+    ? (java?.runtimes.find((candidate) => candidate.path === targetInstance.launch?.javaPath) ?? null)
+    : null
+  const runtime = instanceRuntime ?? java?.runtimes[0] ?? null
+  const effectiveMemoryMb = targetInstance?.launch?.memoryMb ?? settings?.memoryMb ?? null
+  const effectiveWidth =
+    targetInstance?.launch?.windowWidth ?? settings?.windowWidth ?? 1280
+  const effectiveHeight =
+    targetInstance?.launch?.windowHeight ?? settings?.windowHeight ?? 800
   const busy = BUSY_PHASES.has(game.phase)
   const running = game.phase === 'running'
   const errored = game.phase === 'error'
@@ -279,6 +303,24 @@ export function LaunchDialog(): React.JSX.Element {
                     )}
                   </div>
                 ) : undefined
+              }
+            />
+            <InfoRow
+              icon={MemoryStick}
+              label={t('instance.memory')}
+              value={
+                effectiveMemoryMb
+                  ? `${Math.round((effectiveMemoryMb / 1024) * 10) / 10} GB`
+                  : t('launch.autoMemory')
+              }
+              badge={targetInstance?.launch?.memoryMb ? t('instance.launchOverride') : undefined}
+            />
+            <InfoRow
+              icon={MonitorCog}
+              label={t('instance.resolution')}
+              value={`${effectiveWidth} × ${effectiveHeight}`}
+              badge={
+                targetInstance?.launch?.windowWidth ? t('instance.launchOverride') : undefined
               }
             />
             <InfoRow

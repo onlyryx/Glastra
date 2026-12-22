@@ -25,6 +25,9 @@ node scripts/verify/verify-skin-refresh.mjs
 node scripts/verify/verify-launch-target.mjs
 node scripts/verify/verify-mod-install.mjs
 node scripts/verify/verify-quick-instance.mjs
+node scripts/verify/verify-local-import.mjs
+node scripts/verify/verify-migration.mjs
+node scripts/verify/verify-instance-settings.mjs
 ```
 
 `verify-skin-refresh.mjs` exercises the refresh button's error path with a
@@ -47,6 +50,26 @@ with the integration profile. It asserts that a reusable quick instance is
 created, inspects the running Java process `--gameDir`, and checks that
 `logs/latest.log` + `options.txt` land inside the instance. It stops the game,
 restores `instances.json` and removes the quick instance.
+
+`verify-local-import.mjs` builds a tiny `.mrpack` that downloads one public
+HTTPS file, checks the drag overlay, feeds the archive through the Library's
+real file input, asserts the preview details, installs it, verifies the mod /
+override files and `source: local` tracker + status, then removes the test
+instance and restores `instances.json`. It needs internet access.
+
+`verify-migration.mjs` creates a temporary "game directory" with two worlds,
+mods, packs and `options.txt`, stubs the native directory picker, previews and
+migrates content into a temporary instance, and asserts that same-name worlds /
+mods are skipped while new content is copied and the source stays untouched.
+It restores `instances.json` and removes both temporary folders.
+
+`verify-instance-settings.mjs` temporarily creates the `26.3` quick instance,
+sets memory 2 GB / resolution 1600×900 / Temurin 25 / auto-backup on through
+the edit dialog, adds a test world and launches the game for real. It inspects
+the Java process executable + `-Xmx2048M` / `--width 1600` / `--height 900` /
+`--gameDir` arguments and checks the `glastra-auto-*.zip` created before launch
+contains the world. It stops the game and removes the temporary instance,
+backups and state changes. Requires the integration profile's cached 26.3 data.
 
 Code-signing pipeline check (temporary self-signed certificate, test build only;
 does not touch `release/` or publish anything):

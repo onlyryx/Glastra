@@ -24,6 +24,7 @@ import type { NeoForgeService } from './neoforge'
 import type { ForgeService } from './forge'
 import type { MicrosoftAuthService } from './microsoft-auth'
 import type { SettingsService } from './settings'
+import type { SaveBackupService } from './save-backups'
 import { createMirroredFetch } from './mirror'
 import type { AppPaths } from './paths'
 import type { VersionService } from './versions'
@@ -33,6 +34,7 @@ import { DEFAULT_RESOLUTION_HEIGHT, DEFAULT_RESOLUTION_WIDTH } from './minecraft
 import { isAbortError } from './minecraft/errors'
 import type { DownloadProgress } from './minecraft/types'
 import { findProvisionedJava, provisionTemurin } from './runtime/java-provisioner'
+import { selectJavaRuntime } from './java/launch-runtime'
 
 const MAX_LOG_LINES = 220
 const MIN_MEMORY_MB = 512
@@ -54,6 +56,7 @@ interface GameServiceOptions {
   forge: ForgeService
   microsoft: MicrosoftAuthService
   settings: SettingsService
+  saveBackups?: SaveBackupService
   appVersion: string
   getWindow: () => BrowserWindow | null
 }
@@ -227,6 +230,21 @@ export class GameService {
       let installEntry = entry
       let javaPath: string | null = null
 
+      if (instance && instance.autoBackup !== false && this.options.saveBackups) {
+        try {
+          this.patchState({ detail: 'Backing up changed worlds before launch…' })
+          this.appendLog('Auto-backup: checking changed worlds…')
+          const created = await this.options.saveBackups.autoBackup(instance.id)
+          if (created.length > 0) {
+            this.appendLog(`Auto-backup: saved ${created.length} world(s) before launch.`)
+          }
+        } catch (error) {
+          logger.warn('Automatic world backup before launch failed', { error })
+          this.appendLog('Auto-backup failed; continuing launch.')
+        }
+        this.throwIfStopped()
+      }
+
       if (instance?.loader === 'neoforge' || instance?.loader === 'forge') {
         const baseInfo = await engine.install(entry, {
           fetchImpl: this.fetchImpl(),
@@ -235,7 +253,7 @@ export class GameService {
           onProgress: (progress) => this.handleInstallProgress(progress)
         })
         this.throwIfStopped()
-        javaPath = await this.ensureJava(baseInfo.requiredJavaMajor)
+        javaPath = await this.ensureJava(baseInfo.requiredJavaMajor, instance?.launch?.javaPath)
         const loaderName = instance.loader === 'neoforge' ? 'NeoForge' : 'Forge'
         this.appendLog(`Installing ${loaderName} ${instance.loaderVersion ?? 'latest'}…`)
         installEntry =
@@ -264,7 +282,7 @@ export class GameService {
 
       this.throwIfStopped()
 
-      javaPath ??= await this.ensureJava(info.requiredJavaMajor)
+      javaPath ??= await this.ensureJava(info.requiredJavaMajor, instance?.launch?.javaPath)
       this.throwIfStopped()
 
       this.patchState({
@@ -276,9 +294,9 @@ export class GameService {
       if (server) mkdirSync(path.join(gameDirectory, 'quickPlay'), { recursive: true })
 
       const settings = this.options.settings.get()
-      const memoryMb = settings.memoryMb ?? autoMemoryMb()
-      const width = settings.windowWidth ?? DEFAULT_RESOLUTION_WIDTH
-      const height = settings.windowHeight ?? DEFAULT_RESOLUTION_HEIGHT
+      const memoryMb = instance?.launch?.memoryMb ?? settings.memoryMb ?? autoMemoryMb()
+      const width = instance?.launch?.windowWidth ?? settings.windowWidth ?? DEFAULT_RESOLUTION_WIDTH
+      const height = instance?.launch?.windowHeight ?? settings.windowHeight ?? DEFAULT_RESOLUTION_HEIGHT
       const command = engine.buildLaunchCommand(info, {
         account,
         javaPath,
@@ -402,19 +420,25 @@ export class GameService {
     })
   }
 
-  private async ensureJava(requiredMajor: number): Promise<string> {
-    let suitable: JavaRuntime[] = []
+  private async ensureJava(requiredMajor: number, preferredPath?: string): Promise<string> {
+    let runtimes: JavaRuntime[] = []
 
     try {
       const scan = await this.options.java.scan()
-      suitable = scan.runtimes
-        .filter((runtime) => runtime.is64Bit && runtime.major >= requiredMajor)
-        .sort((left, right) => left.major - right.major)
+      runtimes = scan.runtimes
     } catch (error) {
       logger.warn('Java scan failed before launch; falling back to managed runtime', { error })
     }
 
-    if (suitable[0]) return suitable[0].path
+    const selection = selectJavaRuntime(runtimes, requiredMajor, preferredPath)
+    if (preferredPath && !selection.preferredAccepted) {
+      logger.warn('The per-instance Java runtime is unavailable or too old; falling back', {
+        preferredPath,
+        requiredMajor
+      })
+      this.appendLog('Instance Java runtime not usable; falling back to automatic selection.')
+    }
+    if (selection.runtime) return selection.runtime.path
 
     const managed = await findProvisionedJava(this.options.paths.runtime, requiredMajor)
     if (managed) return managed.path

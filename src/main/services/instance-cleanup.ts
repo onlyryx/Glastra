@@ -71,7 +71,9 @@ export class InstanceCleanupService {
     const logFiles = await listFiles(path.join(directory, 'logs'))
     targets.push(toTarget('logs', logFiles))
 
-    const backups = await this.backups.listBackups(instanceId)
+    // Automatic backups are governed by their own per-world retention policy;
+    // this user-triggered cleanup only trims older manual snapshots.
+    const backups = (await this.backups.listBackups(instanceId)).filter((backup) => !backup.auto)
     targets.push(
       toTarget(
         'backups',
@@ -126,7 +128,7 @@ export class InstanceCleanupService {
       }
 
       if (target.kind === 'backups') {
-        const backups = await this.backups.listBackups(instanceId)
+        const backups = (await this.backups.listBackups(instanceId)).filter((backup) => !backup.auto)
         for (const backup of backups.slice(KEEP_BACKUPS)) {
           const removed = await this.backups.removeBackup(instanceId, backup.fileName).then(
             () => true,

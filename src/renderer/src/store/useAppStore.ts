@@ -93,6 +93,7 @@ interface AppState {
   launchTarget: LaunchTarget | null
   game: GameState
   appUpdate: AppUpdateState | null
+  localImportPath: string | null
   toasts: Toast[]
   initialize: () => Promise<void>
   navigate: (route: Route) => void
@@ -144,6 +145,8 @@ interface AppState {
   setAppUpdateState: (state: AppUpdateState) => void
   checkForUpdates: () => Promise<void>
   installUpdate: () => Promise<void>
+  openLocalImport: (path: string) => void
+  closeLocalImport: () => void
   openDirectory: (kind: OpenDirectoryKind) => Promise<void>
   openExternal: (url: string) => Promise<void>
   setSelectedVersion: (id: string) => void
@@ -191,6 +194,7 @@ export const useAppStore = create<AppState>((set, get) => ({
   launchTarget: null,
   game: IDLE_GAME,
   appUpdate: null,
+  localImportPath: null,
   toasts: [],
 
   initialize: () => {
@@ -767,6 +771,9 @@ export const useAppStore = create<AppState>((set, get) => ({
       get().pushToast('update.installFailedToast', 'error')
     }
   },
+
+  openLocalImport: (path) => set({ localImportPath: path }),
+  closeLocalImport: () => set({ localImportPath: null }),
 
   openDirectory: async (kind) => {
     try {

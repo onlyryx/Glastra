@@ -397,6 +397,131 @@ export class ModrinthService {
   }
 
   /**
+   * Installs a `.mrpack` chosen from disk. Same download / overrides / rollback
+   * pipeline as the catalog path, but the pack has no Modrinth project id.
+   */
+  async installLocalMrpack(
+    archivePath: string,
+    name?: string,
+    onProgress?: (progress: ModpackInstallProgress) => void,
+    signal?: AbortSignal
+  ): Promise<ModrinthModpackInstallResult> {
+    try {
+      return await this.installLocalMrpackArchive(archivePath, name, onProgress, signal)
+    } catch (error) {
+      if (isAbortError(error)) {
+        throw new AppError('CANCELLED', 'The modpack install was cancelled.')
+      }
+      throw error
+    }
+  }
+
+  private async installLocalMrpackArchive(
+    archivePath: string,
+    name?: string,
+    onProgress?: (progress: ModpackInstallProgress) => void,
+    signal?: AbortSignal
+  ): Promise<ModrinthModpackInstallResult> {
+    const zip = new AdmZip(await readFile(archivePath))
+    const index = readMrpackIndex(zip)
+    const report = (
+      phase: ModpackInstallProgress['phase'],
+      completed: number,
+      total: number,
+      label: string,
+      instanceId: string | null,
+      extra: { currentFile?: string | null; bytes?: number; totalBytes?: number } = {}
+    ): void => {
+      onProgress?.({
+        phase,
+        completed,
+        total,
+        label,
+        instanceId,
+        currentFile: extra.currentFile ?? null,
+        bytes: extra.bytes ?? 0,
+        totalBytes: extra.totalBytes ?? 0
+      })
+    }
+
+    report('create-instance', 0, 1, index.name, null)
+    const instanceName = this.instances.nextAvailableName(name?.trim() || index.name)
+    const state = await this.instances.create({
+      name: instanceName,
+      versionId: index.gameVersion,
+      loader: index.loader,
+      loaderVersion: index.loaderVersion
+    })
+    const instanceId = state.activeInstanceId
+    if (!instanceId) throw new AppError('FS', 'Could not create an instance for this modpack.')
+    report('create-instance', 1, 1, instanceName, instanceId)
+
+    try {
+      const directory = this.instances.getDirectory(instanceId)
+      const totalBytes = index.files.reduce((sum, entry) => sum + (entry.size ?? 0), 0)
+      let downloadedBytes = 0
+      report('download-files', 0, index.files.length, instanceName, instanceId, {
+        currentFile: null,
+        bytes: 0,
+        totalBytes
+      })
+      await downloadFiles(
+        index.files.map((entry) => ({
+          url: entry.url,
+          destination: path.resolve(directory, entry.path),
+          sha1: entry.sha1,
+          ...(entry.size === null ? {} : { size: entry.size }),
+          label: path.basename(entry.path)
+        })),
+        {
+          fetchImpl: this.fetchImpl,
+          userAgent: USER_AGENT,
+          concurrency: 4,
+          ...(signal === undefined ? {} : { signal }),
+          onFileSettled: (completed, total, spec) => {
+            downloadedBytes += spec.size ?? 0
+            report('download-files', completed, total, instanceName, instanceId, {
+              currentFile: spec.label ?? path.basename(spec.destination),
+              bytes: downloadedBytes,
+              totalBytes
+            })
+          }
+        }
+      )
+      report('overrides', 0, 1, instanceName, instanceId)
+      const overrides = await extractMrpackOverrides(zip, directory)
+      report('overrides', 1, 1, instanceName, instanceId)
+
+      const versionId = index.versionId ?? `local-${Date.now()}`
+      await this.tracker.write(directory, {
+        schemaVersion: 1,
+        source: 'local',
+        projectId: 'local',
+        projectTitle: index.name,
+        versionId,
+        versionNumber: index.versionId ?? 'local',
+        versionDate: new Date().toISOString(),
+        gameVersion: index.gameVersion,
+        loader: index.loader,
+        loaderVersion: index.loaderVersion,
+        installedAt: Date.now(),
+        files: index.files.map((entry) => ({ path: entry.path, sha1: entry.sha1 }))
+      })
+
+      return {
+        state: this.instances.getState(),
+        instanceId,
+        name: instanceName,
+        files: index.files.length,
+        overrides
+      }
+    } catch (error) {
+      await this.instances.remove(instanceId).catch(() => undefined)
+      throw error
+    }
+  }
+
+  /**
    * Reports whether the instance was created from a Modrinth modpack and whether
    * a newer pack version exists.
    */

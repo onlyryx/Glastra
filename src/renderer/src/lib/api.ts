@@ -28,6 +28,11 @@ import type {
   JavaChooseResult,
   JavaScanResult,
   LaunchResult,
+  LocalModpackInstallResult,
+  LocalModpackPreview,
+  MigrationApplyInput,
+  MigrationResult,
+  MigrationSourceSummary,
   MicrosoftDeviceCode,
   MicrosoftLoginResult,
   ModpackInstallProgress,
@@ -77,6 +82,22 @@ export async function unwrap<T>(result: Promise<IpcResult<T>>): Promise<T> {
 }
 
 export const api = {
+  files: {
+    pathForFile: (file: File): string => window.glastra.files.pathForFile(file)
+  },
+  localModpack: {
+    inspect: (filePath: string): Promise<LocalModpackPreview> =>
+      unwrap(window.glastra.localModpack.inspect(filePath)),
+    install: (input: { path: string; name?: string }): Promise<LocalModpackInstallResult> =>
+      unwrap(window.glastra.localModpack.install(input))
+  },
+  migration: {
+    chooseSource: (): Promise<string | null> => unwrap(window.glastra.migration.chooseSource()),
+    inspect: (sourcePath: string): Promise<MigrationSourceSummary> =>
+      unwrap(window.glastra.migration.inspect(sourcePath)),
+    apply: (input: MigrationApplyInput): Promise<MigrationResult> =>
+      unwrap(window.glastra.migration.apply(input))
+  },
   updates: {
     getState: (): Promise<AppUpdateState> => unwrap(window.glastra.updates.getState()),
     check: (): Promise<AppUpdateState> => unwrap(window.glastra.updates.check()),

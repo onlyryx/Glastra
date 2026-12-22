@@ -269,13 +269,53 @@ export const renameInstanceSchema = z
   })
   .strict()
 
+export const instanceLaunchOptionsSchema = z
+  .object({
+    memoryMb: z.number().int().min(512).max(32768).optional(),
+    windowWidth: z.number().int().min(640).max(7680).optional(),
+    windowHeight: z.number().int().min(480).max(4320).optional(),
+    javaPath: z.string().trim().min(1).max(4096).optional()
+  })
+  .strict()
+
 export const updateInstanceSchema = z
   .object({
     id: z.string().min(1).max(64),
     name: z.string().trim().min(1).max(32),
     versionId: z.string().min(1).max(64),
     loader: z.enum(['vanilla', 'fabric', 'neoforge', 'forge']),
-    loaderVersion: z.string().min(1).max(64).nullable()
+    loaderVersion: z.string().min(1).max(64).nullable(),
+    launch: instanceLaunchOptionsSchema.optional(),
+    autoBackup: z.boolean().optional()
+  })
+  .strict()
+
+export const localModpackPathSchema = z
+  .object({
+    path: z.string().trim().min(1).max(4096)
+  })
+  .strict()
+
+export const localModpackInstallSchema = z
+  .object({
+    path: z.string().trim().min(1).max(4096),
+    name: z.string().trim().min(1).max(32).optional()
+  })
+  .strict()
+
+export const migrationApplySchema = z
+  .object({
+    instanceId: z.string().min(1).max(64),
+    path: z.string().trim().min(1).max(4096),
+    selection: z
+      .object({
+        saves: z.boolean(),
+        mods: z.boolean(),
+        resourcePacks: z.boolean(),
+        shaderPacks: z.boolean(),
+        options: z.boolean()
+      })
+      .strict()
   })
   .strict()
 

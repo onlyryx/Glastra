@@ -5,7 +5,7 @@
 A modern, professional Minecraft launcher built around a cherry-blossom visual language.
 
 [![License: Apache 2.0](https://img.shields.io/badge/License-Apache_2.0-f4b6c9.svg)](LICENSE)
-[![Version](https://img.shields.io/badge/version-0.33.1-bf527a.svg)](https://github.com/onlyryx/Glastra/releases)
+[![Version](https://img.shields.io/badge/version-0.34.0-bf527a.svg)](https://github.com/onlyryx/Glastra/releases)
 [![CI](https://github.com/onlyryx/Glastra/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/onlyryx/Glastra/actions/workflows/ci.yml)
 [![Electron](https://img.shields.io/badge/Electron-45-2b2226.svg)](https://www.electronjs.org/)
 [![Windows first](https://img.shields.io/badge/platform-Windows%20first-789a68.svg)](#windows-启动说明)
@@ -14,7 +14,7 @@ A modern, professional Minecraft launcher built around a cherry-blossom visual l
 
 [功能](#目前可以做什么) · [界面预览](#界面预览) · [下载与安装](#下载与安装) · [开发](#开发) · [参与贡献](CONTRIBUTING.md) · [更新日志](CHANGELOG.md)
 
-> 当前版本：`0.33.1` · Windows 优先 · [Apache License 2.0](LICENSE)
+> 当前版本：`0.34.0` · Windows 优先 · [Apache License 2.0](LICENSE)
 >
 > 状态：支持离线 / Microsoft 账户与 **皮肤刷新**，原版与 **Fabric / NeoForge / Forge** 实例，**Modrinth** 与 **CurseForge** 内容及整合包，服务器快速加入，实例封面与自定义背景；已完成开源准备（CI、贡献指南、行为准则、安全策略与 Issue / PR 模板）。
 
@@ -67,6 +67,8 @@ A modern, professional Minecraft launcher built around a cherry-blossom visual l
 - Microsoft 登录开箱即用（v0.31）：应用内置 Glastra 的公共 Azure 客户端 ID（非机密），无需用户自行申请或填写 Client ID；设置页移除「Microsoft 登录」配置卡片，账户弹窗直接提供设备代码登录并附一行隐私说明。开发者 / 分叉可用 `GLASTRA_MS_CLIENT_ID` 环境变量覆盖，旧版 `microsoftClientId` 设置仍兼容
 - 启动目标与模组版本修复（v0.32）：首页启动目标改为统一选择器，可在同一菜单切换实例或游戏版本，点击不再跳转到实例页；版本页选中的版本会成为首页启动目标；模组详情只标记真正安装的版本，其他版本可「切换到此版本」并原位替换旧文件；安装已存在依赖的模组只显示一次成功提示
 - 自动更新与快速实例（v0.33）：通过 GitHub Releases 自动检查并后台下载更新，设置 →「应用更新」可查看进度并重启安装；从版本页 / 首页直接启动版本会自动创建独立快速实例，不再写入共享 `.minecraft`；代码签名管线支持 PFX 与 Azure Trusted Signing
+- 本地导入与迁移（v0.34）：实例页可导入本地 `.mrpack` / CurseForge 整合包 zip（文件选择或直接拖入窗口），预览名称 / 版本 / 加载器 / 文件数后创建独立实例，沿用下载、取消与失败回滚；「迁移内容」可从官方 `.minecraft` 或任意游戏目录复制存档 / 模组 / 资源包 / 光影包 / `options.txt` 到指定实例，源目录只读、同名文件跳过；本地导入的整合包在内容页标记来源，不伪装成可在线更新
+- 实例级启动设置与自动备份（v0.34）：编辑实例时可单独覆盖内存、分辨率与 Java 运行时，启动弹窗显示实际生效值并传入 JVM / 游戏参数；默认在启动前和整合包升级前自动备份有变化的存档（每世界保留最近 3 份自动备份，未变化不重复备份），备份列表标记「自动」。同时修复了全局手动指定的 Java 未被启动流程优先采用的问题
 - 整合包安装逐文件进度：当前文件名、已完成/总数、已下载/总字节实时显示
 - 整合包来源追踪与更新检测：安装时在实例内记录 `.glastra-modpack.json`（随导出/导入保留），内容窗口显示「整合包：名称 v版本」，一键原地升级到最新版
 - 安全更新策略：只替换/新增/删除整合包自带文件；被用户修改过的文件会保留，存档与自加模组不受影响；版本或加载器变化时同步更新实例
@@ -166,6 +168,7 @@ Glastra/
 ├─ custom-background.jpg  # 自定义启动器背景（设置中可选）
 ├─ instances/<id>/        # 每实例独立的 saves / mods / resourcepacks / config / logs
 │  └─ cover.jpg           # 实例封面（在实例卡片上选择；随实例导出/导入）
+├─ backups/<id>/          # 存档备份（手动与自动；实例目录之外）
 ├─ servers.json           # 服务器列表
 ├─ minecraft/             # 默认游戏目录（可在设置中切换）
 │  ├─ versions/<id>/      # 版本 JSON、客户端、natives
@@ -189,6 +192,7 @@ Glastra/
 - [视觉系统](docs/DESIGN.md)
 - [路线图](docs/ROADMAP.md)
 - [Microsoft 登录接入](docs/MICROSOFT-LOGIN.md)
+- [本地导入、迁移与实例设置](docs/IMPORT-AND-BACKUP.md)
 
 ## 安全与合规
 
@@ -199,7 +203,7 @@ Glastra/
 
 ## 验证记录
 
-- `npm test`：138 个单元测试通过（设置迁移与更新通道默认值、账户、Microsoft 认证链 / 皮肤 URL 规范化 / **内置客户端 ID 回退与覆盖优先级** / **刷新皮肤会话**、皮肤头像裁剪几何、实例/复制/编辑、**快速实例创建与复用**、实例归档安全与封面归档往返、实例磁盘占用分类统计与缓存、清理动作与安全删除、存档备份与恢复安全、镜像映射与回退、启动诊断分类、Fabric/NeoForge/Forge 版本解析、本地库规划、实例内容/资源包选择、Forge / NeoForge `mods.toml` 元数据、模组版本原地切换与来源记录、显式清空当前实例、**自动更新状态机 / 安装保护**、Modrinth 依赖/安装/更新检查（含目录范围）、整合包来源追踪与原地升级、更新通道过滤与防降级、整合包安装/升级取消、`.mrpack` 解析与安装逐文件进度、CurseForge 代理搜索/详情/模组与资源包/光影安装、CurseForge 整合包 manifest 解析/安装/取消、CurseForge 整合包更新检测/原地升级/通道/取消、服务器状态解析（协议号/玩家样本）与延迟历史持久化、快速加入与启动参数、版本清单、Java 解析、i18n、Java provisioner）
+- `npm test`：153 个单元测试通过（设置迁移与更新通道默认值、账户、Microsoft 认证链 / 皮肤 URL 规范化 / **内置客户端 ID 回退与覆盖优先级** / **刷新皮肤会话**、皮肤头像裁剪几何、实例/复制/编辑、**快速实例创建与复用**、实例归档安全与封面归档往返、实例磁盘占用分类统计与缓存、清理动作与安全删除（**不清理自动备份**）、存档备份与恢复安全、**自动备份的整目录变更检测 / 前缀相近世界隔离 / 三份保留 / 自动标记与恢复**、**实例级启动设置持久化 / 归档往返 / 复制**、**Java 运行时选择优先级**、**本地 .mrpack / CurseForge 预览与本地安装**、**目录迁移的预览 / 冲突跳过 / 选项与源目录保护**、镜像映射与回退、启动诊断分类、Fabric/NeoForge/Forge 版本解析、本地库规划、实例内容/资源包选择、Forge / NeoForge `mods.toml` 元数据、模组版本原地切换与来源记录、显式清空当前实例、**自动更新状态机 / 安装保护**、Modrinth 依赖/安装/更新检查（含目录范围）、整合包来源追踪与原地升级、更新通道过滤与防降级、整合包安装/升级取消、`.mrpack` 解析与安装逐文件进度、CurseForge 代理搜索/详情/模组与资源包/光影安装、CurseForge 整合包 manifest 解析/安装/取消、CurseForge 整合包更新检测/原地升级/通道/取消、服务器状态解析（协议号/玩家样本）与延迟历史持久化、快速加入与启动参数、版本清单、Java 解析、i18n、Java provisioner）
 - `npm run test:integration`：真实下载 Mojang 26.3（客户端 41 MB + 5,147 个资源，约 485 MB）、安装 Temurin 25 JRE，并生成 40 参数启动命令
 - `npm run test:e2e`：Electron 窗口、账户创建、逐字符输入焦点保持、窗口最大化/还原、官方目录切换、实例创建/删除、服务器添加/删除通过
 - `npm run test:e2e:launch`：真实启动 Minecraft 26.3，日志出现 `Setting user: TestPlayer`、OpenAL、纹理图集加载，随后由启动器停止
@@ -216,6 +220,10 @@ Glastra/
 - 快速实例隔离（v0.33.0）：真实启动 Minecraft 26.3，运行进程 `--gameDir` 指向 `instances/<id>`，`logs/latest.log` 与 `options.txt` 均写入该实例目录；启动对话框提示会创建独立实例。
 - 代码签名管线（v0.33.0）：临时自签名证书完成构建 → `Get-AuthenticodeSignature` 返回签名者 `CN=Glastra Local Signing Test` → `app-update.yml` 写入 `publisherName` → `latest.yml` / `.blockmap` 校验通过（仅本地验证，自签名证书不发布）。
 - 自动更新端到端（v0.33.0 → v0.33.1）：已安装 v0.33.0 启动后自动检查、后台下载并显示“新版本 v0.33.1 已就绪”与侧栏提示；点击「重启并安装」后执行 `--updated /S --force-run`，安装包版本变为 v0.33.1，应用自动重新打开（主日志 `Glastra started … version: 0.33.1`）并确认已是最新。
+- 本地整合包导入（v0.34.0）：Playwright 通过真实隐藏文件输入向界面投递 `.mrpack`，预览弹窗显示名称 / 版本 / 游戏版本 / 加载器 / 文件数；点击「创建实例并安装」后真实从 HTTPS 下载文件、写入 `mods/` 与 `overrides/` 配置、生成 `source: local` 的来源记录，内容状态接口返回本地来源且不提供在线更新。CurseForge zip 的 manifest 预览与错误归档拒绝由单元测试覆盖。
+- `.minecraft` 迁移（v0.34.0）：在真实界面用目录选择器选择测试游戏目录，预览存档 / 模组 / 资源包 / 光影包 / 游戏设置；迁移后逐项核对目标实例中的 `level.dat`、模组、资源包、光影包与 `options.txt`，同名冲突与源目录不被修改由单元测试覆盖。
+- 实例级启动设置与自动备份（v0.34.0）：创建 26.3 快速实例并在编辑弹窗设置内存 2 GB、分辨率 1600×900、Temurin 25 与自动备份；启动弹窗显示「实例覆盖」；真实启动进程命令行核对 `-Xmx2048M`、`--width 1600`、`--height 900`、`--gameDir` 指向实例目录且可执行文件为所选 Java；启动前自动生成含 `level.dat` 与区域文件的 `glastra-auto-*.zip` 备份。未变化存档不重复备份与 3 份保留策略由单元测试覆盖。
+- 早期功能回归（v0.34.0）：`npm run test:e2e` 4 项通过；`verify-launch-target.mjs`、`verify-mod-install.mjs`、`verify-quick-instance.mjs` 均重新通过；修复全局手动指定 Java 被按版本号排序忽略的问题，并补充 Java 运行时选择单测。
 - 资源包/光影选择：`options.txt` 与 Iris 配置写入通过单元测试
 - Microsoft 认证：设备代码、Xbox Live、Minecraft 认证与启动参数通过 mock 测试；内置公共客户端 ID 默认值与环境变量 / 旧设置覆盖优先级有单元测试（`GLASTRA_MS_CLIENT_ID` > `microsoftClientId` > 内置默认值）；已使用真实 Microsoft 账户完成设备代码登录，并在侧栏 / 账户弹窗渲染真实皮肤头像。
 - 刷新皮肤：单元测试覆盖刷新成功、皮肤无变化、离线账户与缺失会话；账户弹窗中刷新按钮的加载态、本地化过期提示与复位通过 Playwright 验证，并在真实 Microsoft 账户上完成一次真实刷新（提示「皮肤已是最新」）。

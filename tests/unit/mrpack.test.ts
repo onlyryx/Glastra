@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto'
-import { mkdtemp, readFile, rm } from 'node:fs/promises'
+import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import path from 'node:path'
 import AdmZip from 'adm-zip'
 import { afterEach, describe, expect, it } from 'vitest'
@@ -213,5 +213,54 @@ describe('modpack install', () => {
     expect(await readFile(path.join(directory, 'config', 'pack.txt'), 'utf8')).toBe('pack-config')
     await expect(readFile(path.join(directory, 'mods', 'server-only.jar'))).rejects.toThrow()
     await expect(readFile(path.join(directory, 'config', 'server.txt'))).rejects.toThrow()
+  })
+
+  it('installs a local .mrpack archive and records a local tracker', async () => {
+    const root = await mkdtemp(path.join(process.cwd(), 'artifacts', 'unit-mrpack-local-'))
+    temporaryDirectories.push(root)
+    const instances = new InstanceService(
+      path.join(root, 'instances.json'),
+      path.join(root, 'instances')
+    )
+    const content = new InstanceContentService(instances)
+    const modBytes = Buffer.from('local-jar-bytes')
+    const archivePath = path.join(root, 'pack.mrpack')
+    await writeFile(archivePath, buildMrpack(modBytes))
+
+    const fetchImpl = (async (input: string | URL | Request) => {
+      const url = String(input instanceof Request ? input.url : input)
+      if (url === 'https://cdn.test/example.jar') return new Response(modBytes, { status: 200 })
+      return new Response('not found', { status: 404 })
+    }) as typeof fetch
+
+    const trackerService = new ModpackTrackerService()
+    const modrinth = new ModrinthService(
+      instances,
+      content,
+      path.join(root, 'cache'),
+      trackerService,
+      fetchImpl
+    )
+    const phases: string[] = []
+    const result = await modrinth.installLocalMrpack(archivePath, '本地包', (progress) => {
+      if (phases[phases.length - 1] !== progress.phase) phases.push(progress.phase)
+    })
+
+    expect(phases).toEqual(['create-instance', 'download-files', 'overrides'])
+    expect(result.name).toBe('本地包')
+    expect(result.files).toBe(1)
+    expect(result.overrides).toBe(1)
+    const directory = instances.getDirectory(result.instanceId)
+    expect(await readFile(path.join(directory, 'mods', 'example.jar'), 'utf8')).toBe(
+      'local-jar-bytes'
+    )
+    expect(await readFile(path.join(directory, 'config', 'pack.txt'), 'utf8')).toBe('pack-config')
+    const tracker = await trackerService.read(directory)
+    expect(tracker).toMatchObject({
+      source: 'local',
+      projectTitle: 'Test Pack',
+      versionId: '1.0.0',
+      versionNumber: '1.0.0'
+    })
   })
 })

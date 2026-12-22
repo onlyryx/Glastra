@@ -3,6 +3,7 @@ import { mkdir, readFile, writeFile } from 'node:fs/promises'
 import path from 'node:path'
 import { z } from 'zod'
 import type { GameInstance, InstanceState } from '@shared/models'
+import { instanceLaunchOptionsSchema } from '@shared/schemas'
 import { AppError } from '../errors'
 import { assertSafeArchivePath } from './archive-path'
 import type { InstanceService } from './instances'
@@ -16,7 +17,9 @@ const archiveManifestSchema = z
     name: z.string().min(1).max(64),
     versionId: z.string().min(1).max(64),
     loader: z.enum(['vanilla', 'fabric', 'neoforge', 'forge']),
-    loaderVersion: z.string().min(1).max(64).nullable()
+    loaderVersion: z.string().min(1).max(64).nullable(),
+    launch: instanceLaunchOptionsSchema.optional(),
+    autoBackup: z.boolean().optional()
   })
   .strict()
 
@@ -80,6 +83,17 @@ export class InstanceArchiveService {
     if (!id) throw new AppError('FS', 'Could not create the imported instance.')
 
     try {
+      if (manifest.launch || manifest.autoBackup !== undefined) {
+        await this.instances.update({
+          id,
+          name,
+          versionId: manifest.versionId,
+          loader: manifest.loader,
+          loaderVersion: manifest.loaderVersion,
+          ...(manifest.launch ? { launch: manifest.launch } : {}),
+          ...(manifest.autoBackup === undefined ? {} : { autoBackup: manifest.autoBackup })
+        })
+      }
       await this.extract(zip, this.instances.getDirectory(id))
       return this.instances.getState()
     } catch (error) {
@@ -118,7 +132,9 @@ export class InstanceArchiveService {
       name: instance.name,
       versionId: instance.versionId,
       loader: instance.loader,
-      loaderVersion: instance.loaderVersion
+      loaderVersion: instance.loaderVersion,
+      ...(instance.launch ? { launch: instance.launch } : {}),
+      ...(instance.autoBackup === undefined ? {} : { autoBackup: instance.autoBackup })
     }
   }
 

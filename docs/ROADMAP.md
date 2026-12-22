@@ -23,7 +23,7 @@
 - [x] Detect and use the official `.minecraft` folder
 - [x] Detect already installed versions and show their status
 - [ ] Offline profile improvements: rename, delete, skinless avatars
-- [ ] Memory allocation UI and per-version launch options
+- [x] Memory allocation UI and per-version launch options (per-instance overrides in v0.34.0)
 - [ ] Crash report ribbon, “copy diagnostic info”, log viewer
 - [ ] Auto-update (electron-updater) with signature verification
 - [ ] Download cache repair and install verification
@@ -328,7 +328,7 @@ No authentication bypass will be implemented.
 - [ ] Obtain a trusted Windows code-signing certificate (OV/EV or Azure Trusted Signing) to sign public releases
 - [ ] GitHub Actions release workflow with signing secrets (local release procedure documented for now)
 
-## 0.33.1 — Auto-update validation release (current)
+## 0.33.1 — Auto-update validation release (done)
 
 - [x] Show live download speed in Settings → Application updates
 - [x] First release delivered through Glastra's own auto-update channel (v0.33.0 → v0.33.1)
@@ -336,12 +336,25 @@ No authentication bypass will be implemented.
 - [x] 138 unit tests, 4 E2E; verify-update-e2e.mjs / verify-quick-instance.mjs / verify-signing-pipeline.ps1 documented
 - [ ] Trusted Windows code-signing certificate for public releases
 
+## 0.34.0 — Local import, migration, instance launch settings & automatic backups (current)
+
+- [x] Import a local Modrinth `.mrpack` or CurseForge modpack zip from a file picker or drag-and-drop; preview name / version / loader / file count before creating an isolated instance
+- [x] Reuse the download, per-file progress, cancel and rollback pipeline; keep a `source: "local"` tracker and show that local packs do not check online updates
+- [x] Migrate worlds, enabled/disabled mods, resource packs, shader packs and `options.txt` from the official `.minecraft` or any game directory; preview counts/sizes, skip same-name conflicts, never write to the source
+- [x] Per-instance memory, resolution and Java runtime overrides with instance → global → default precedence; launch dialog shows the effective values and marks instance overrides
+- [x] Auto-backup changed worlds before launch and before modpack upgrades; detect changes across the whole world folder, keep three automatic snapshots per world, skip unchanged worlds, label automatic backups in the save dialog; storage cleanup leaves automatic backups alone
+- [x] Preserve launch overrides and the auto-backup setting through duplicate, export and import
+- [x] Debug: globally configured Java is now preferred over lower-major runtimes (previously sorted away); shared Java selection helper with unit tests
+- [x] Debug: update badges for resource packs / shaders use proper localized labels; plain-version launch dialogs resolve an existing quick instance's overrides; the Java "recommended" badge uses the highest installed major
+- [x] 153 unit tests, 4 E2E; verify-local-import.mjs / verify-migration.mjs / verify-instance-settings.mjs; real launch checked `-Xmx2048M`, `--width 1600`, `--height 900`, selected Java executable and the pre-launch automatic backup
+- [ ] Trusted Windows code-signing certificate (deferred by request; pipeline stays ready)
+
 ## 0.9 — Modpacks & migration
 
-- [ ] Modrinth `.mrpack` import
-- [ ] CurseForge pack import
-- [ ] Instance import/export
-- [ ] Installed content update checks
+- [x] Modrinth `.mrpack` import (catalog + local file, v0.34.0)
+- [x] CurseForge pack import (catalog + local zip, v0.34.0)
+- [x] Instance import/export
+- [x] Installed content update checks
 
 ## 1.0 — Cross-platform release
 

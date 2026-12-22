@@ -228,4 +228,53 @@ describe('InstanceService', () => {
     expect(after.activeInstanceId).toBe(remaining.id)
     await expect(stat(path.join(root, removed.id))).rejects.toThrow()
   })
+
+  it('stores per-instance launch overrides and auto-backup preference, duplicating them', async () => {
+    const { service, file, root } = await createService()
+    const state = await service.create({ name: 'Configured', versionId: '26.3' })
+    const target = state.instances[0]!
+
+    const updated = await service.update({
+      id: target.id,
+      name: target.name,
+      versionId: target.versionId,
+      loader: target.loader,
+      loaderVersion: target.loaderVersion,
+      launch: {
+        memoryMb: 8192,
+        windowWidth: 1920,
+        windowHeight: 1080,
+        javaPath: 'C:\\Java\\bin\\java.exe'
+      },
+      autoBackup: false
+    })
+    expect(updated.instances[0]?.launch).toEqual({
+      memoryMb: 8192,
+      windowWidth: 1920,
+      windowHeight: 1080,
+      javaPath: 'C:\\Java\\bin\\java.exe'
+    })
+    expect(updated.instances[0]?.autoBackup).toBe(false)
+
+    // Reloads from disk with the new fields intact.
+    const reloaded = new InstanceService(file, root)
+    expect(reloaded.getInstance(target.id).launch?.memoryMb).toBe(8192)
+    expect(reloaded.getInstance(target.id).autoBackup).toBe(false)
+
+    const duplicated = await service.duplicate(target.id)
+    const copy = duplicated.instances.find((instance) => instance.id !== target.id)!
+    expect(copy.launch).toEqual(updated.instances[0]?.launch)
+    expect(copy.autoBackup).toBe(false)
+
+    // An empty launch override means "follow global settings".
+    const cleared = await service.update({
+      id: target.id,
+      name: target.name,
+      versionId: target.versionId,
+      loader: target.loader,
+      loaderVersion: target.loaderVersion,
+      launch: {}
+    })
+    expect(cleared.instances.find((instance) => instance.id === target.id)?.launch).toBeUndefined()
+  })
 })

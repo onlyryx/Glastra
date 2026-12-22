@@ -578,6 +578,153 @@ export class CurseForgeService {
     }
   }
 
+  /**
+   * Installs a CurseForge modpack archive chosen from disk. File ids inside the
+   * manifest still resolve through the configured CurseForge proxy / CDN.
+   */
+  async installLocalModpack(
+    archivePath: string,
+    name?: string,
+    onProgress?: (progress: ModpackInstallProgress) => void,
+    signal?: AbortSignal
+  ): Promise<CurseForgeModpackInstallResult> {
+    try {
+      return await this.installLocalModpackArchive(archivePath, name, onProgress, signal)
+    } catch (error) {
+      if (isAbortError(error)) {
+        throw new AppError('CANCELLED', 'The modpack install was cancelled.')
+      }
+      throw error
+    }
+  }
+
+  private async installLocalModpackArchive(
+    archivePath: string,
+    name?: string,
+    onProgress?: (progress: ModpackInstallProgress) => void,
+    signal?: AbortSignal
+  ): Promise<CurseForgeModpackInstallResult> {
+    throwIfAborted(signal)
+    const report = (
+      phase: ModpackInstallProgress['phase'],
+      completed: number,
+      total: number,
+      label: string,
+      instanceId: string | null,
+      extra: { currentFile?: string | null; bytes?: number; totalBytes?: number } = {}
+    ): void => {
+      onProgress?.({
+        phase,
+        completed,
+        total,
+        label,
+        instanceId,
+        currentFile: extra.currentFile ?? null,
+        bytes: extra.bytes ?? 0,
+        totalBytes: extra.totalBytes ?? 0
+      })
+    }
+
+    const zip = new AdmZip(await readFile(archivePath))
+    const manifest = readCurseForgeManifest(zip)
+    report('create-instance', 0, 1, manifest.name, null)
+    const { planned } = await this.planManifestFiles(manifest, signal)
+    const instanceName = this.instances.nextAvailableName(name?.trim() || manifest.name)
+    const state = await this.instances.create({
+      name: instanceName,
+      versionId: manifest.gameVersion,
+      loader: manifest.loader,
+      loaderVersion: manifest.loaderVersion
+    })
+    const instanceId = state.activeInstanceId
+    if (!instanceId) throw new AppError('FS', 'Could not create an instance for this modpack.')
+    report('create-instance', 1, 1, instanceName, instanceId)
+
+    try {
+      const directory = this.instances.getDirectory(instanceId)
+      for (const folder of new Set(planned.map((item) => item.folder))) {
+        await mkdir(this.content.folderPath(instanceId, folder), { recursive: true })
+      }
+
+      const totalBytes = planned.reduce((sum, item) => sum + (item.file.fileLength || 0), 0)
+      report('download-files', 0, planned.length, instanceName, instanceId, {
+        bytes: 0,
+        totalBytes
+      })
+
+      const specs = await mapLimit(planned, BULK_CONCURRENCY, async (item) => {
+        const url = await this.resolveDownloadUrl(
+          item.projectId,
+          item.file.id,
+          item.file.fileName,
+          signal
+        )
+        return {
+          url,
+          destination: path.resolve(directory, item.relativePath),
+          ...(item.file.sha1 ? { sha1: item.file.sha1 } : {}),
+          ...(item.file.fileLength > 0 ? { size: item.file.fileLength } : {}),
+          label: path.basename(item.file.fileName)
+        }
+      })
+
+      let downloadedBytes = 0
+      if (specs.length > 0) {
+        await downloadFiles(specs, {
+          fetchImpl: this.fetchImpl,
+          userAgent: USER_AGENT,
+          concurrency: BULK_CONCURRENCY,
+          ...(signal === undefined ? {} : { signal }),
+          onFileSettled: (completed, total, spec) => {
+            downloadedBytes += spec.size ?? 0
+            report('download-files', completed, total, instanceName, instanceId, {
+              currentFile: spec.label ?? null,
+              bytes: downloadedBytes,
+              totalBytes
+            })
+          }
+        })
+      }
+
+      report('overrides', 0, 1, instanceName, instanceId)
+      const overrides = await extractArchiveOverrides(
+        zip,
+        [`${manifest.overridesFolder}/`],
+        directory
+      )
+      report('overrides', 1, 1, instanceName, instanceId)
+
+      await this.tracker.write(directory, {
+        schemaVersion: 1,
+        source: 'local',
+        projectId: 'local',
+        projectTitle: manifest.name,
+        versionId: `local-${Date.now()}`,
+        versionNumber: manifest.version || 'local',
+        versionDate: new Date().toISOString(),
+        gameVersion: manifest.gameVersion,
+        loader: manifest.loader,
+        loaderVersion: manifest.loaderVersion,
+        installedAt: Date.now(),
+        files: planned.map((item) => ({
+          path: item.relativePath,
+          sha1: item.file.sha1 ?? ''
+        }))
+      })
+
+      return {
+        state: this.instances.getState(),
+        instanceId,
+        name: instanceName,
+        files: specs.length,
+        overrides
+      }
+    } catch (error) {
+      await this.instances.remove(instanceId).catch(() => undefined)
+      throw error
+    }
+  }
+
   /** Resolves every manifest file to a class folder and concrete file metadata. */
   private async planManifestFiles(
     manifest: CurseForgeManifest,

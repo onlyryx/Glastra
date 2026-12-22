@@ -107,4 +107,76 @@ describe('SaveBackupService', () => {
     expect(await backups.listBackups(instanceId)).toHaveLength(0)
     await expect(backups.removeBackup(instanceId, '../instance.json')).rejects.toThrow()
   })
+
+  it('auto-backs up only changed worlds and keeps three automatic snapshots per world', async () => {
+    const { backups, instanceId, savesDir } = await setup()
+    await writeWorld(savesDir, 'Survival')
+    await writeWorld(savesDir, 'Creative')
+
+    const first = await backups.autoBackup(instanceId)
+    expect(first).toHaveLength(2)
+    expect(first.every((entry) => entry.auto === true)).toBe(true)
+    expect(first.every((entry) => entry.fileName.startsWith('glastra-auto-'))).toBe(true)
+
+    // Nothing changed: a second launch creates no new archives.
+    expect(await backups.autoBackup(instanceId)).toEqual([])
+
+    // Manual backups never count towards the automatic retention budget.
+    const manual = await backups.backup(instanceId, 'Survival')
+    expect(manual.auto).toBe(false)
+
+    for (let round = 0; round < 4; round += 1) {
+      await new Promise((resolve) => setTimeout(resolve, 25))
+      await writeFile(path.join(savesDir, 'Survival', 'level.dat'), `level-${round}`)
+      const created = await backups.autoBackup(instanceId)
+      expect(created).toHaveLength(1)
+    }
+
+    const listed = await backups.listBackups(instanceId)
+    const autoSurvival = listed.filter(
+      (entry) => entry.auto && entry.fileName.startsWith('glastra-auto-Survival-')
+    )
+    const autoCreative = listed.filter(
+      (entry) => entry.auto && entry.fileName.startsWith('glastra-auto-Creative-')
+    )
+    expect(autoSurvival).toHaveLength(3)
+    expect(autoCreative).toHaveLength(1)
+    expect(listed.some((entry) => entry.fileName === manual.fileName)).toBe(true)
+
+    // Restoring an automatic snapshot strips the auto prefix from the world name.
+    const restored = await backups.restore(instanceId, autoSurvival[0]!.path)
+    expect(restored).toBe('Survival (2)')
+    expect(await readFile(path.join(savesDir, restored, 'level.dat'), 'utf8')).toMatch(/^level-/)
+  })
+
+  it('detects region-only changes and keeps prefix-sharing world names separate', async () => {
+    const { backups, instanceId, savesDir } = await setup()
+    await writeWorld(savesDir, 'World')
+    await writeWorld(savesDir, 'World-old')
+
+    expect(await backups.autoBackup(instanceId)).toHaveLength(2)
+
+    // Only a region file changes; level.dat keeps its old timestamp.
+    await new Promise((resolve) => setTimeout(resolve, 25))
+    await writeFile(path.join(savesDir, 'World', 'region', 'r.0.0.mca'), 'region-only-change')
+    const second = await backups.autoBackup(instanceId)
+    expect(second).toHaveLength(1)
+    expect(second[0]?.fileName).toMatch(/^glastra-auto-World-\d{4}-/)
+
+    for (let round = 0; round < 3; round += 1) {
+      await new Promise((resolve) => setTimeout(resolve, 25))
+      await writeFile(path.join(savesDir, 'World', 'region', 'r.0.0.mca'), `region-${round}`)
+      expect(await backups.autoBackup(instanceId)).toHaveLength(1)
+    }
+
+    const auto = (await backups.listBackups(instanceId)).filter((entry) => entry.auto)
+    const world = auto.filter(
+      (entry) =>
+        entry.fileName.startsWith('glastra-auto-World-') &&
+        !entry.fileName.startsWith('glastra-auto-World-old-')
+    )
+    const old = auto.filter((entry) => entry.fileName.startsWith('glastra-auto-World-old-'))
+    expect(world).toHaveLength(3)
+    expect(old).toHaveLength(1)
+  })
 })

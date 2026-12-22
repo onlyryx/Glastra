@@ -6,6 +6,7 @@ import { z } from 'zod'
 import type {
   CreateInstanceInput,
   GameInstance,
+  InstanceLaunchOptions,
   InstanceState,
   RenameInstanceInput,
   UpdateInstanceInput
@@ -23,7 +24,16 @@ const instanceSchema = z.object({
   loaderVersion: z.string().min(1).max(64).nullable().default(null),
   createdAt: z.number(),
   lastPlayedAt: z.number().nullable(),
-  quick: z.boolean().optional()
+  quick: z.boolean().optional(),
+  launch: z
+    .object({
+      memoryMb: z.number().int().min(512).max(32768).optional(),
+      windowWidth: z.number().int().min(640).max(7680).optional(),
+      windowHeight: z.number().int().min(480).max(4320).optional(),
+      javaPath: z.string().min(1).max(4096).optional()
+    })
+    .optional(),
+  autoBackup: z.boolean().optional()
 })
 
 const instanceFileSchema = z.object({
@@ -36,6 +46,18 @@ type InstanceFile = z.infer<typeof instanceFileSchema>
 
 const INSTANCE_FOLDERS = ['saves', 'mods', 'resourcepacks', 'shaderpacks', 'config', 'logs']
 const MAX_NAME_LENGTH = 32
+
+function cleanLaunchOptions(value: InstanceLaunchOptions | undefined): InstanceLaunchOptions | undefined {
+  if (!value) return undefined
+  const result: InstanceLaunchOptions = {}
+  if (typeof value.memoryMb === 'number') result.memoryMb = value.memoryMb
+  if (typeof value.windowWidth === 'number') result.windowWidth = value.windowWidth
+  if (typeof value.windowHeight === 'number') result.windowHeight = value.windowHeight
+  if (typeof value.javaPath === 'string' && value.javaPath.trim()) {
+    result.javaPath = value.javaPath.trim()
+  }
+  return Object.keys(result).length > 0 ? result : undefined
+}
 
 export class InstanceService {
   private data: InstanceFile
@@ -84,7 +106,8 @@ export class InstanceService {
       loader,
       loaderVersion,
       createdAt: Date.now(),
-      lastPlayedAt: null
+      lastPlayedAt: null,
+      autoBackup: true
     }
 
     const directory = path.join(this.instancesRoot, instance.id)
@@ -131,7 +154,8 @@ export class InstanceService {
       loaderVersion: null,
       createdAt: Date.now(),
       lastPlayedAt: null,
-      quick: true
+      quick: true,
+      autoBackup: true
     }
     const directory = path.join(this.instancesRoot, instance.id)
     await mkdir(directory, { recursive: true })
@@ -176,7 +200,9 @@ export class InstanceService {
       loader: source.loader,
       loaderVersion: source.loaderVersion,
       createdAt: Date.now(),
-      lastPlayedAt: null
+      lastPlayedAt: null,
+      ...(source.launch ? { launch: { ...source.launch } } : {}),
+      ...(source.autoBackup === undefined ? {} : { autoBackup: source.autoBackup })
     }
 
     const sourceDirectory = this.getDirectory(id)
@@ -229,13 +255,20 @@ export class InstanceService {
       throw new AppError('VALIDATION', 'Choose a loader version.')
     }
 
-    this.data.instances[index] = {
+    const updated: GameInstance = {
       ...this.data.instances[index]!,
       name,
       versionId: input.versionId,
       loader,
       loaderVersion
     }
+    if (input.launch !== undefined) {
+      const launch = cleanLaunchOptions(input.launch)
+      if (launch) updated.launch = launch
+      else delete updated.launch
+    }
+    if (input.autoBackup !== undefined) updated.autoBackup = input.autoBackup
+    this.data.instances[index] = updated
     await this.persist()
     return this.getState()
   }

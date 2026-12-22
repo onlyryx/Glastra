@@ -24,6 +24,11 @@ import type {
   InstanceImportResult,
   InstanceState,
   IpcResult,
+  LocalModpackInstallResult,
+  LocalModpackPreview,
+  MigrationApplyInput,
+  MigrationResult,
+  MigrationSourceSummary,
   SaveState,
   JavaChooseResult,
   JavaScanResult,
@@ -51,7 +56,10 @@ import {
   javaScanRequestSchema,
   launchRequestSchema,
   loaderVersionRequestSchema,
+  localModpackInstallSchema,
+  localModpackPathSchema,
   manifestRequestSchema,
+  migrationApplySchema,
   modFileSchema,
   modToggleSchema,
   modrinthInstallSchema,
@@ -104,6 +112,9 @@ import type { InstanceCleanupService } from './services/instance-cleanup'
 import type { CurseForgeService } from './services/curseforge'
 import type { ModpackTrackerService } from './services/modpack-tracker'
 import type { MediaAssetService } from './services/media-assets'
+import { localModpackStatus } from './services/local-modpack'
+import type { LocalModpackService } from './services/local-modpack'
+import type { InstanceMigrationService } from './services/instance-migration'
 import { logger } from './services/logger'
 import { getMainWindow } from './window'
 
@@ -128,6 +139,8 @@ interface IpcServices {
   modpackTracker: ModpackTrackerService
   mediaAssets: MediaAssetService
   appUpdate: AppUpdateService
+  localModpack: LocalModpackService
+  instanceMigration: InstanceMigrationService
   fabric: FabricService
   neoforge: NeoForgeService
   forge: ForgeService
@@ -204,6 +217,8 @@ export function registerIpc({
   modpackTracker,
   mediaAssets,
   appUpdate,
+  localModpack,
+  instanceMigration,
   fabric,
   neoforge,
   forge,
@@ -762,6 +777,17 @@ export function registerIpc({
     const tracker = await modpackTracker
       .read(instances.getDirectory(instanceId))
       .catch(() => null)
+    if (tracker?.source === 'local') {
+      throw new AppError('VALIDATION', 'Local modpacks do not have an online update source.')
+    }
+    const backupInstance = instances.getInstance(instanceId)
+    if (backupInstance.autoBackup !== false) {
+      try {
+        await saveBackups.autoBackup(instanceId)
+      } catch (error) {
+        logger.warn('Automatic world backup before modpack update failed', { error })
+      }
+    }
     modpackAbort?.abort()
     const controller = new AbortController()
     modpackAbort = controller
@@ -801,6 +827,62 @@ export function registerIpc({
     return null
   })
 
+  handle(IPC.localModpackInspect, async (args): Promise<LocalModpackPreview> => {
+    const parsed = localModpackPathSchema.safeParse(args[0])
+    if (!parsed.success) throw validationError('Invalid modpack file.')
+    return localModpack.inspect(parsed.data.path)
+  })
+
+  handle(IPC.localModpackInstall, async (args): Promise<LocalModpackInstallResult> => {
+    const parsed = localModpackInstallSchema.safeParse(args[0])
+    if (!parsed.success) throw validationError('Invalid modpack install request.')
+    modpackAbort?.abort()
+    const controller = new AbortController()
+    modpackAbort = controller
+    try {
+      const result = await localModpack.install(
+        parsed.data.path,
+        parsed.data.name,
+        sendModpackProgress,
+        controller.signal
+      )
+      instanceUsage.invalidate()
+      return result
+    } finally {
+      if (modpackAbort === controller) modpackAbort = null
+    }
+  })
+
+  handle(IPC.migrationChooseSource, async (): Promise<string | null> => {
+    const parent = getMainWindow()
+    const options = {
+      title:
+        settings.get().language === 'zh-CN'
+          ? '选择要迁移内容的游戏目录'
+          : 'Choose a game directory to import from',
+      defaultPath: gameDirectory.officialPath,
+      properties: ['openDirectory' as const]
+    }
+    const result = parent
+      ? await dialog.showOpenDialog(parent, options)
+      : await dialog.showOpenDialog(options)
+    return result.canceled || result.filePaths.length === 0 ? null : result.filePaths[0]!
+  })
+
+  handle(IPC.migrationInspect, async (args): Promise<MigrationSourceSummary> => {
+    const parsed = localModpackPathSchema.safeParse(args[0])
+    if (!parsed.success) throw validationError('Invalid source directory.')
+    return instanceMigration.inspect(parsed.data.path)
+  })
+
+  handle(IPC.migrationApply, async (args): Promise<MigrationResult> => {
+    const parsed = migrationApplySchema.safeParse(args[0])
+    if (!parsed.success) throw validationError('Invalid migration request.')
+    const result = await instanceMigration.apply(parsed.data as MigrationApplyInput)
+    instanceUsage.invalidate()
+    return result
+  })
+
   handle(IPC.modrinthModpackStatus, async (args) => {
     const parsed = modrinthUpdateCheckSchema.safeParse(args[0])
     if (!parsed.success) throw validationError('Invalid modpack status request.')
@@ -808,6 +890,7 @@ export function registerIpc({
     const tracker = await modpackTracker
       .read(instances.getDirectory(instanceId))
       .catch(() => null)
+    if (tracker?.source === 'local') return localModpackStatus(tracker)
     if (tracker?.source === 'curseforge') {
       return curseforge.modpackStatus(instanceId)
     }

@@ -94,4 +94,33 @@ describe('InstanceArchiveService', () => {
     await expect(archive.import(archivePath)).rejects.toThrow()
     expect(instances.getState().instances).toHaveLength(1)
   })
+
+  it('round-trips launch overrides and the auto-backup preference', async () => {
+    const { root, instances, archive } = await createStore()
+    const state = await instances.create({ name: 'Prefs', versionId: '26.3' })
+    const id = state.activeInstanceId!
+    const saved = await instances.update({
+      id,
+      name: 'Prefs',
+      versionId: '26.3',
+      loader: 'vanilla',
+      loaderVersion: null,
+      launch: { memoryMb: 6144, windowWidth: 1600, windowHeight: 900 },
+      autoBackup: false
+    })
+    expect(saved.instances[0]?.launch?.memoryMb).toBe(6144)
+
+    const archivePath = path.join(root, 'prefs.glastra.zip')
+    await archive.export(id, archivePath)
+    const manifest = JSON.parse(
+      new AdmZip(archivePath).getEntry('glastra-instance.json')!.getData().toString('utf8')
+    ) as { launch?: { memoryMb?: number }; autoBackup?: boolean }
+    expect(manifest.launch?.memoryMb).toBe(6144)
+    expect(manifest.autoBackup).toBe(false)
+
+    const imported = await archive.import(archivePath)
+    const copy = imported.instances.find((instance) => instance.id !== id)!
+    expect(copy.launch).toEqual({ memoryMb: 6144, windowWidth: 1600, windowHeight: 900 })
+    expect(copy.autoBackup).toBe(false)
+  })
 })

@@ -215,7 +215,7 @@ export function SettingsPage(): React.JSX.Element {
 
   const configuredUnavailable = java?.warnings.includes('configured-runtime-unavailable') ?? false
   const scanning = javaStatus === 'loading'
-  const highestMajor = java?.runtimes[0]?.major ?? 0
+  const highestMajor = Math.max(0, ...(java?.runtimes.map((runtime) => runtime.major) ?? []))
 
   const directories = [
     {

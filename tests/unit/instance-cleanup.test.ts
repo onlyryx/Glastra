@@ -102,4 +102,35 @@ describe('instance cleanup', () => {
     expect(result.removedFiles).toBe(1)
     expect(await readdir(path.join(directory, 'resourcepacks'))).toEqual(['disabled.zip'])
   })
+
+  it('does not offer or delete automatic backups during storage cleanup', async () => {
+    const { cleanup, backupsRoot, instanceId } = await setup()
+    const backupDirectory = path.join(backupsRoot, instanceId)
+    await mkdir(backupDirectory, { recursive: true })
+    for (let index = 1; index <= KEEP_BACKUPS + 1; index += 1) {
+      const file = path.join(backupDirectory, `glastra-save-world-2026010${index}.zip`)
+      await write(file, index * 10)
+      const time = new Date(2026, 0, index)
+      await utimes(file, time, time)
+    }
+    for (let index = 1; index <= 4; index += 1) {
+      const file = path.join(
+        backupDirectory,
+        `glastra-auto-world-2026-01-0${index}T00-00-00-000Z.zip`
+      )
+      await write(file, index * 10)
+      const time = new Date(2026, 0, index)
+      await utimes(file, time, time)
+    }
+
+    const preview = await cleanup.preview(instanceId)
+    const target = preview.targets.find((entry) => entry.kind === 'backups')
+    expect(target?.files).toBe(1)
+    expect(target?.samples.every((name) => name.startsWith('glastra-save-'))).toBe(true)
+
+    await cleanup.execute(instanceId, ['backups'])
+    const remaining = await readdir(backupDirectory)
+    expect(remaining.filter((name) => name.startsWith('glastra-save-'))).toHaveLength(KEEP_BACKUPS)
+    expect(remaining.filter((name) => name.startsWith('glastra-auto-'))).toHaveLength(4)
+  })
 })

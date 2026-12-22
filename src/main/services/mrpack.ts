@@ -18,6 +18,7 @@ export interface MrpackFile {
 export interface MrpackIndex {
   name: string
   summary: string
+  versionId: string | null
   gameVersion: string
   loader: 'fabric' | 'neoforge' | 'forge'
   loaderVersion: string
@@ -83,6 +84,7 @@ export function readMrpackIndex(zip: AdmZip): MrpackIndex {
   return {
     name: typeof raw.name === 'string' && raw.name.trim() ? raw.name.trim() : 'Modpack',
     summary: typeof raw.summary === 'string' ? raw.summary : '',
+    versionId: typeof raw.versionId === 'string' && raw.versionId.trim() ? raw.versionId.trim() : null,
     gameVersion,
     loader,
     loaderVersion,

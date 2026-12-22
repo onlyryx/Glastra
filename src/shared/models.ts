@@ -137,6 +137,17 @@ export interface GameInstance {
   lastPlayedAt: number | null
   /** True for isolated instances created automatically for a plain version launch. */
   quick?: boolean
+  /** Optional per-instance launch overrides; missing fields follow global settings. */
+  launch?: InstanceLaunchOptions
+  /** Back up changed worlds before launching / upgrading (default enabled). */
+  autoBackup?: boolean
+}
+
+export interface InstanceLaunchOptions {
+  memoryMb?: number
+  windowWidth?: number
+  windowHeight?: number
+  javaPath?: string
 }
 
 export interface QuickInstanceResult {
@@ -299,6 +310,65 @@ export interface ModrinthModpackInstallResult {
   overrides: number
 }
 
+export type LocalModpackKind = 'mrpack' | 'curseforge'
+
+export interface LocalModpackPreview {
+  path: string
+  kind: LocalModpackKind
+  name: string
+  version: string | null
+  summary: string | null
+  gameVersion: string
+  loader: ModLoader
+  loaderVersion: string
+  fileCount: number
+  fileSize: number
+  /** True when installing still downloads files from the catalog/CDN. */
+  needsNetwork: boolean
+}
+
+export interface LocalModpackInstallResult extends ModrinthModpackInstallResult {
+  kind: LocalModpackKind
+}
+
+export interface MigrationSelection {
+  saves: boolean
+  mods: boolean
+  resourcePacks: boolean
+  shaderPacks: boolean
+  options: boolean
+}
+
+export interface MigrationSourceSummary {
+  path: string
+  isOfficial: boolean
+  saves: SaveEntry[]
+  mods: { count: number; size: number }
+  resourcePacks: { count: number; size: number }
+  shaderPacks: { count: number; size: number }
+  optionsTxt: boolean
+  totalBytes: number
+}
+
+export interface MigrationApplyInput {
+  instanceId: string
+  path: string
+  selection: MigrationSelection
+}
+
+export interface MigrationResult {
+  savesCopied: number
+  savesSkipped: number
+  modsCopied: number
+  modsSkipped: number
+  resourcePacksCopied: number
+  resourcePacksSkipped: number
+  shaderPacksCopied: number
+  shaderPacksSkipped: number
+  optionsCopied: boolean
+  copiedBytes: number
+}
+
 export type ModpackInstallPhase =
   | 'download-pack'
   | 'create-instance'
@@ -310,7 +380,7 @@ export interface ModpackStatus {
   /** False when the instance was not created from a modpack. */
   tracked: boolean
   /** Which catalog the pack came from; null when untracked. */
-  source: 'modrinth' | 'curseforge' | null
+  source: 'modrinth' | 'curseforge' | 'local' | null
   projectId: string | null
   projectTitle: string | null
   currentVersionId: string | null
@@ -386,6 +456,8 @@ export interface SaveBackup {
   path: string
   size: number
   createdAt: number
+  /** True for pre-launch / pre-upgrade snapshots created automatically. */
+  auto?: boolean
 }
 
 export interface SaveState {
@@ -416,6 +488,8 @@ export interface UpdateInstanceInput {
   versionId: string
   loader: ModLoader
   loaderVersion: string | null
+  launch?: InstanceLaunchOptions
+  autoBackup?: boolean
 }
 
 export interface InstanceExportResult {
@@ -752,6 +826,19 @@ export interface GlastraApi {
     check(): Promise<IpcResult<AppUpdateState>>
     install(): Promise<IpcResult<AppUpdateState>>
     onStateChange(listener: (state: AppUpdateState) => void): () => void
+  }
+  files: {
+    /** Resolves an OS file path for a File from a file input / drag-and-drop. */
+    pathForFile(file: unknown): string
+  }
+  localModpack: {
+    inspect(path: string): Promise<IpcResult<LocalModpackPreview>>
+    install(input: { path: string; name?: string }): Promise<IpcResult<LocalModpackInstallResult>>
+  }
+  migration: {
+    chooseSource(): Promise<IpcResult<string | null>>
+    inspect(path: string): Promise<IpcResult<MigrationSourceSummary>>
+    apply(input: MigrationApplyInput): Promise<IpcResult<MigrationResult>>
   }
   clipboard: {
     writeText(text: string): Promise<void>

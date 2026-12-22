@@ -8,7 +8,7 @@ const TRACKER_FILE = '.glastra-modpack.json'
 const trackerSchema = z.object({
   schemaVersion: z.literal(1),
   /** Catalog the pack came from; older trackers default to Modrinth. */
-  source: z.enum(['modrinth', 'curseforge']).default('modrinth'),
+  source: z.enum(['modrinth', 'curseforge', 'local']).default('modrinth'),
   projectId: z.string().min(1).max(128),
   projectTitle: z.string().min(1).max(256),
   versionId: z.string().min(1).max(128),

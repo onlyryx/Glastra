@@ -7,8 +7,34 @@ import { assertSafeArchivePath } from './archive-path'
 import type { InstanceService } from './instances'
 
 const BACKUP_PREFIX = 'glastra-save-'
+const AUTO_BACKUP_PREFIX = 'glastra-auto-'
 const BACKUP_EXTENSION = '.zip'
 const MAX_RESTORE_BYTES = 2 * 1024 * 1024 * 1024
+const AUTO_BACKUP_KEEP = 3
+const AUTO_BACKUP_STAMP = /^\d{4}-\d{2}-\d{2}T\d{2}-\d{2}-\d{2}-\d{3}Z\.zip$/
+
+/** Matches the exact automatic-backup filename for a world (not a longer prefix). */
+function isAutoBackupFor(fileName: string, saveName: string): boolean {
+  const prefix = `${AUTO_BACKUP_PREFIX}${sanitize(saveName)}-`
+  return fileName.startsWith(prefix) && AUTO_BACKUP_STAMP.test(fileName.slice(prefix.length))
+}
+
+/** Newest modification time of the world folder and everything inside it. */
+async function newestMtime(directory: string): Promise<number> {
+  const rootInfo = await stat(directory).catch(() => null)
+  let newest = rootInfo?.mtimeMs ?? 0
+  const entries = await readdir(directory, { withFileTypes: true }).catch(() => [])
+  for (const entry of entries) {
+    const full = path.join(directory, entry.name)
+    if (entry.isDirectory()) {
+      newest = Math.max(newest, await newestMtime(full))
+    } else if (entry.isFile()) {
+      const info = await stat(full).catch(() => null)
+      if (info) newest = Math.max(newest, info.mtimeMs)
+    }
+  }
+  return newest
+}
 
 /**
  * Backs up and restores individual world folders. Backups live outside the
@@ -60,7 +86,12 @@ export class SaveBackupService {
 
     const backups: SaveBackup[] = []
     for (const file of files) {
-      if (!file.startsWith(BACKUP_PREFIX) || !file.endsWith(BACKUP_EXTENSION)) continue
+      if (
+        (!file.startsWith(BACKUP_PREFIX) && !file.startsWith(AUTO_BACKUP_PREFIX)) ||
+        !file.endsWith(BACKUP_EXTENSION)
+      ) {
+        continue
+      }
       const fullPath = path.join(directory, file)
       const info = await stat(fullPath).catch(() => null)
       if (!info) continue
@@ -68,7 +99,8 @@ export class SaveBackupService {
         fileName: file,
         path: fullPath,
         size: info.size,
-        createdAt: info.mtimeMs
+        createdAt: info.mtimeMs,
+        auto: file.startsWith(AUTO_BACKUP_PREFIX)
       })
     }
 
@@ -76,6 +108,69 @@ export class SaveBackupService {
   }
 
   async backup(instanceId: string, saveName: string): Promise<SaveBackup> {
+    return this.createBackup(instanceId, saveName, BACKUP_PREFIX)
+  }
+
+  /**
+   * Snapshots worlds whose files changed since their newest automatic backup,
+   * keeping `AUTO_BACKUP_KEEP` snapshots per world. Unchanged worlds are skipped
+   * so repeated launches are cheap. Returns the backups created by this run.
+   */
+  async autoBackup(instanceId: string, keep = AUTO_BACKUP_KEEP): Promise<SaveBackup[]> {
+    // Avoid summing file sizes on each launch. Change detection still walks the
+    // whole world folder for its newest modification time (region/data changes
+    // do not always touch level.dat).
+    const saves = await this.listSaveMarkers(instanceId)
+    if (saves.length === 0) return []
+    const existing = await this.listBackups(instanceId)
+    const created: SaveBackup[] = []
+
+    for (const save of saves) {
+      const matching = (backups: SaveBackup[]): SaveBackup[] =>
+        backups
+          .filter((entry) => entry.auto === true && isAutoBackupFor(entry.fileName, save.name))
+          .sort((left, right) => right.createdAt - left.createdAt)
+
+      const previous = matching(existing)
+      if (previous[0] && previous[0].createdAt >= save.lastModified) continue
+
+      const backup = await this.createBackup(instanceId, save.name, AUTO_BACKUP_PREFIX)
+      created.push(backup)
+      existing.unshift(backup)
+
+      const all = matching(existing)
+      for (const stale of all.slice(keep)) {
+        await rm(stale.path, { force: true }).catch(() => undefined)
+      }
+    }
+
+    return created
+  }
+
+  private async listSaveMarkers(
+    instanceId: string
+  ): Promise<Array<{ name: string; lastModified: number }>> {
+    const directory = path.join(this.instances.getDirectory(instanceId), 'saves')
+    const entries = await readdir(directory, { withFileTypes: true }).catch(() => [])
+    const saves: Array<{ name: string; lastModified: number }> = []
+    for (const entry of entries) {
+      if (!entry.isDirectory()) continue
+      const info = await stat(path.join(directory, entry.name, 'level.dat')).catch(() => null)
+      if (info) {
+        saves.push({
+          name: entry.name,
+          lastModified: await newestMtime(path.join(directory, entry.name))
+        })
+      }
+    }
+    return saves
+  }
+
+  private async createBackup(
+    instanceId: string,
+    saveName: string,
+    prefix: string
+  ): Promise<SaveBackup> {
     this.assertSaveName(saveName)
     const source = path.join(this.instances.getDirectory(instanceId), 'saves', saveName)
     await stat(path.join(source, 'level.dat')).catch(() => {
@@ -86,7 +181,7 @@ export class SaveBackupService {
     await mkdir(directory, { recursive: true })
 
     const stamp = new Date().toISOString().replace(/[:.]/g, '-')
-    const fileName = `${BACKUP_PREFIX}${sanitize(saveName)}-${stamp}${BACKUP_EXTENSION}`
+    const fileName = `${prefix}${sanitize(saveName)}-${stamp}${BACKUP_EXTENSION}`
     const destination = path.join(directory, fileName)
 
     const zip = new AdmZip()
@@ -94,7 +189,13 @@ export class SaveBackupService {
     zip.writeZip(destination)
 
     const info = await stat(destination)
-    return { fileName, path: destination, size: info.size, createdAt: info.mtimeMs }
+    return {
+      fileName,
+      path: destination,
+      size: info.size,
+      createdAt: info.mtimeMs,
+      auto: prefix === AUTO_BACKUP_PREFIX
+    }
   }
 
   /** Extracts a backup next to existing worlds, never overwriting them. */
@@ -140,7 +241,10 @@ export class SaveBackupService {
 
   async removeBackup(instanceId: string, fileName: string): Promise<void> {
     const safe = path.basename(fileName)
-    if (safe !== fileName || !safe.startsWith(BACKUP_PREFIX)) {
+    if (
+      safe !== fileName ||
+      (!safe.startsWith(BACKUP_PREFIX) && !safe.startsWith(AUTO_BACKUP_PREFIX))
+    ) {
       throw new AppError('VALIDATION', 'Invalid backup name.')
     }
     await rm(path.join(this.instanceBackupDirectory(instanceId), safe), { force: true })
@@ -168,8 +272,13 @@ export class SaveBackupService {
 
   private worldNameFromArchive(zip: AdmZip, archivePath: string): string {
     const marker = path.basename(archivePath, BACKUP_EXTENSION)
-    const fromFile = marker.startsWith(BACKUP_PREFIX)
-      ? marker.slice(BACKUP_PREFIX.length).replace(/-\d{4}-\d{2}-\d{2}T.*$/, '')
+    const prefix = marker.startsWith(AUTO_BACKUP_PREFIX)
+      ? AUTO_BACKUP_PREFIX
+      : marker.startsWith(BACKUP_PREFIX)
+        ? BACKUP_PREFIX
+        : null
+    const fromFile = prefix
+      ? marker.slice(prefix.length).replace(/-\d{4}-\d{2}-\d{2}T.*$/, '')
       : marker
     const candidate = fromFile.trim()
     if (candidate.length > 0) return candidate

@@ -446,7 +446,9 @@ export function InstanceContentDialog({
                       })
                   : modpack.checkFailed
                     ? t('instance.modpackCheckFailed')
-                    : t('instance.modpackUpToDateHint')}
+                    : modpack.source === 'local'
+                      ? t('instance.modpackLocalHint')
+                      : t('instance.modpackUpToDateHint')}
               </p>
             </div>
             <Button
@@ -541,7 +543,17 @@ export function InstanceContentDialog({
                 <div className="min-w-0 flex-1">
                   <div className="flex min-w-0 items-center gap-1.5">
                     <p className="truncate text-[11.5px] font-medium text-ink-800">{entry.title}</p>
-                    <Badge variant="neutral">{t(`instance.tabs.${entry.folder}` as MessageKey)}</Badge>
+                    <Badge variant="neutral">
+                      {t(
+                        `instance.tabs.${
+                          entry.folder === 'resourcepacks'
+                            ? 'resourcePacks'
+                            : entry.folder === 'shaderpacks'
+                              ? 'shaderPacks'
+                              : entry.folder
+                        }` as MessageKey
+                      )}
+                    </Badge>
                   </div>
                   <p className="truncate text-[10px] text-ink-400">
                     {entry.currentVersionNumber ?? entry.currentFileName} →{' '}
@@ -668,7 +680,14 @@ export function InstanceContentDialog({
                       className="flex items-center gap-2 rounded-lg border border-white/75 bg-white/50 px-2 py-1.5"
                     >
                       <div className="min-w-0 flex-1">
-                        <p className="truncate text-[10.5px] text-ink-700">{backup.fileName}</p>
+                        <p className="truncate text-[10.5px] text-ink-700">
+                          {backup.auto && (
+                            <span className="mr-1.5 rounded bg-moss-100 px-1.5 py-0.5 text-[9px] font-semibold text-moss-700">
+                              {t('instance.autoBackupBadge')}
+                            </span>
+                          )}
+                          {backup.fileName}
+                        </p>
                         <p className="text-[10px] text-ink-400">
                           {formatSize(backup.size)} ·{' '}
                           {new Date(backup.createdAt).toLocaleString()}

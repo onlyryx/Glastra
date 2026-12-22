@@ -25,6 +25,8 @@ import { InstanceCleanupService } from './services/instance-cleanup'
 import { CurseForgeService } from './services/curseforge'
 import { MediaAssetService } from './services/media-assets'
 import { createAppUpdateService } from './services/app-updater'
+import { LocalModpackService } from './services/local-modpack'
+import { InstanceMigrationService } from './services/instance-migration'
 import { ModrinthService } from './services/modrinth'
 import { createMirroredFetch } from './services/mirror'
 import { registerIpc } from './ipc'
@@ -111,6 +113,8 @@ if (!singleInstance) {
       mirroredFetch,
       settings
     )
+    const localModpack = new LocalModpackService(modrinth, curseforge)
+    const instanceMigration = new InstanceMigrationService(instances)
     const fabric = new FabricService(() => paths.game, mirroredFetch)
     const neoforge = new NeoForgeService(
       () => paths.game,
@@ -134,6 +138,7 @@ if (!singleInstance) {
       forge,
       microsoft,
       settings,
+      saveBackups,
       appVersion: app.getVersion(),
       getWindow: getMainWindow
     })
@@ -178,6 +183,8 @@ if (!singleInstance) {
       modpackTracker,
       mediaAssets,
       appUpdate,
+      localModpack,
+      instanceMigration,
       fabric,
       neoforge,
       forge,
